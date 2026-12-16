@@ -398,10 +398,10 @@
                 iconBg: 'bg-blue-100 text-blue-600'
             },
             xlsx2xls: {
-                badge: '新版 Excel 降轉為相容舊版格式',
+                badge: '真 .xls 格式（BIFF），可匯入政府系統',
                 badgeColor: 'bg-emerald-50 text-emerald-600',
                 title: 'XLSX 轉換為 XLS (Excel 97-2003)',
-                desc: '完整保留所有工作表與資料，解決舊系統無法讀取 .xlsx 的問題',
+                desc: '產出真 .xls 格式（不是改副檔名），可匯入政府系統；保留工作表、標題列、日期與數字格式，公式會轉成計算值',
                 accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                 hint: '請選擇副檔名為 .xlsx 的試算表',
                 iconClass: 'fa-solid fa-file-excel',
@@ -418,10 +418,10 @@
                 iconBg: 'bg-teal-100 text-teal-600'
             },
             html2pdf: {
-                badge: '網頁與系統報表一鍵渲染為標準 PDF',
+                badge: '版面原樣轉 PDF，表格框線底色全保留',
                 badgeColor: 'bg-rose-50 text-rose-600',
                 title: 'HTML 轉換為 PDF (.pdf)',
-                desc: '自動淨化無效內網連結並排版表格，將 .html / .htm 網頁匯出為標準 PDF 文件',
+                desc: '照原網頁版面渲染：表格框線、底色、圖片、字體大小與對齊原樣保留，不是抽文字重排；產出標準 A4 PDF，可匯入政府系統',
                 accept: '.html,.htm,text/html',
                 hint: '請選擇副檔名為 .html 或 .htm 的網頁檔案',
                 iconClass: 'fa-solid fa-file-code',
@@ -1033,8 +1033,12 @@
             const isOle = sig[0] === 0xD0 && sig[1] === 0xCF;
             if (targetFormat === 'xls' && !isZip) throw new Error('這個檔案內容不是真正的 .xlsx（簽章不符），無法轉換');
             if (targetFormat === 'xlsx' && !isOle && !isZip) throw new Error('這個檔案內容不是真正的 .xls（簽章不符），無法轉換');
-            const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
+            // cellNF 保留日期/數字格式，否則日期會變成 46357 這種序號，政府系統匯入會錯
+            const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array', cellNF: true });
             if (!workbook.SheetNames.length || workbookCellCount(workbook) === 0) throw new Error('試算表沒有任何資料，未產出檔案');
+            // 公式在 .xls 只保留計算值（政府匯入讀值），先數出來轉完明說
+            let formulaCount = 0;
+            workbook.SheetNames.forEach(sn => { const ws = workbook.Sheets[sn]; Object.keys(ws).forEach(k => { if (k[0] !== '!' && ws[k] && ws[k].f) formulaCount++; }); });
             // 工作表名稱合法化＋去重（非法/過長/重名會讓 Excel 拒絕開啟）
             const usedNames = new Set();
             workbook.SheetNames = workbook.SheetNames.map(sn => {
@@ -1061,15 +1065,17 @@
 
             convertedBlob = new Blob([outBuffer], { type: mimeType });
             updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已保留 ${workbook.SheetNames.length} 個工作表並轉換為 ${outputFileName}`);
+            await showSuccessResult(`已保留 ${workbook.SheetNames.length} 個工作表並轉換為 ${outputFileName}` + (formulaCount ? `（${formulaCount} 個公式已轉成計算值，匯入讀值沒問題）` : ''));
         }
 
         // ==========================================
         // 核心演算法 3: HTML 轉 PDF (.pdf) - 內網報表淨化 + 防超長白頁雙引擎
         // ==========================================
-        function sanitizeExternalHtml(rawHtml) {
+        function sanitizeExternalHtml(rawHtml, opts) {
+            const preserveLayout = !!(opts && opts.preserveLayout);
             const parser = new DOMParser();
             const doc = parser.parseFromString(rawHtml, 'text/html');
+            doc.__removedImages = [];
 
             doc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
                 const href = link.getAttribute('href') || '';
@@ -1093,8 +1099,11 @@
                     span.style.color = '#64748b';
                     img.replaceWith(span);
                 } else if (!src.startsWith('data:image/') && !src.startsWith('http://') && !src.startsWith('https://')) {
+                    // 相對路徑圖片在瀏覽器裡載不到：移除但記錄檔名，轉 PDF 時明說，不假裝完整
+                    doc.__removedImages.push((img.getAttribute('src') || '').split(/[\\/]/).pop() || '未命名圖片');
                     img.remove();
                 } else if (src === 'data:image/jpeg;base64,' || src === 'data:image/png;base64,') {
+                    doc.__removedImages.push('空白圖片資料');
                     img.remove();
                 }
             });
@@ -1102,7 +1111,16 @@
             const printPicDiv = doc.getElementById('printPicDiv');
             if (printPicDiv) printPicDiv.remove();
 
-            const cleanCss = `
+            // 保留版面模式（HTML 轉 PDF）：只加列印輔助，不覆寫原表格框線/底色/對齊/字級，避免跑版
+            const cleanCss = preserveLayout ? `
+                .html-pdf-root, .html-pdf-root * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                }
+                .html-pdf-root img { max-width: 100%; }
+                .html-pdf-root tr, .html-pdf-root img { break-inside: avoid; page-break-inside: avoid; }
+                .html-pdf-root thead { display: table-header-group; }
+            ` : `
                 * { box-sizing: border-box; }
                 body, .html-pdf-root {
                     font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
@@ -1196,10 +1214,15 @@
             updateProgress(15, '正在讀取 HTML 網頁原始碼...');
             const htmlText = await file.text();
 
-            updateProgress(35, '正在清理內網無效連結與優化表格樣式...');
-            const cleanedDoc = sanitizeExternalHtml(htmlText);
+            updateProgress(30, '正在保留原版面（表格框線、底色、對齊不更動）...');
+            const cleanedDoc = sanitizeExternalHtml(htmlText, { preserveLayout: true });
             if (!cleanedDoc.body || !cleanedDoc.body.textContent.trim()) throw new Error('網頁沒有可轉換的內容，未產出檔案');
             cleanedHtmlForPrint = '<!DOCTYPE html>\n' + cleanedDoc.documentElement.outerHTML;
+
+            const landscape = getOutputOption() === 'landscape';
+            // A4 內容寬（扣 10mm 邊界）：直式 190mm、橫式 277mm，96dpi 換算 px
+            const contentPx = landscape ? 1047 : 718;
+            const failedResources = (cleanedDoc.__removedImages || []).map(n => `圖片「${n}」（相對路徑，瀏覽器載不到）`);
 
             const prevScrollY = window.scrollY;
             window.scrollTo(0, 0);
@@ -1208,7 +1231,7 @@
             stage.style.position = 'absolute';
             stage.style.top = '0';
             stage.style.left = '0';
-            stage.style.width = '794px';
+            stage.style.width = contentPx + 'px';
             stage.style.backgroundColor = '#ffffff';
             stage.style.zIndex = '99998';
 
@@ -1225,17 +1248,46 @@
             banner.style.fontSize = '14px';
             banner.style.fontWeight = 'bold';
             banner.style.boxShadow = '0 10px 25px rgba(0,0,0,0.3)';
-            banner.textContent = '⏳ 正在產生 PDF 報表，請稍候幾秒...';
+            banner.textContent = '⏳ 正在照原版面產生 PDF，請稍候幾秒...';
             document.body.appendChild(banner);
 
             const container = document.createElement('div');
             container.className = 'html-pdf-root';
-            container.style.width = '794px';
+            container.style.width = contentPx + 'px';
             container.style.backgroundColor = '#ffffff';
-            container.style.padding = '24px';
+            container.style.overflow = 'hidden';
+            // 原 body 的 class 與 inline 樣式（字體、底色等）一併保留
+            if (cleanedDoc.body.className) container.className += ' ' + cleanedDoc.body.className;
+            if (cleanedDoc.body.getAttribute('style')) container.setAttribute('style', container.getAttribute('style') + ';' + cleanedDoc.body.getAttribute('style'));
+            container.style.width = contentPx + 'px';
+            container.style.margin = '0';
 
+            // 原 <style> 全複製；外部 CSS 連結也複製並等待載入（政府系統報表常靠外部 CSS，漏了就只剩文字）
             cleanedDoc.querySelectorAll('style').forEach(node => {
-                container.appendChild(node.cloneNode(true));
+                const clone = node.cloneNode(true);
+                // 原 CSS 的 body/html 選擇器改指向渲染容器，字體底色才不會遺失
+                clone.textContent = clone.textContent.replace(/(^|[\s,{}>])(?:body|html)(?=[\s,{.:#\[])/g, '$1.html-pdf-root');
+                container.appendChild(clone);
+            });
+            const cssWaits = [];
+            cleanedDoc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+                const href = link.getAttribute('href') || '';
+                const name = href.split(/[?#]/)[0].split('/').pop() || href;
+                if (!/^https?:\/\//i.test(href)) {
+                    failedResources.push(`樣式「${name}」（相對路徑，瀏覽器載不到）`);
+                    return;
+                }
+                const el = document.createElement('link');
+                el.rel = 'stylesheet';
+                el.href = href;
+                cssWaits.push(new Promise(resolve => {
+                    let settled = false;
+                    const done = ok => { if (settled) return; settled = true; if (!ok) failedResources.push(`樣式「${name}」載入失敗`); resolve(); };
+                    el.onload = () => done(true);
+                    el.onerror = () => done(false);
+                    setTimeout(() => done(false), 6000);
+                }));
+                container.appendChild(el);
             });
 
             const contentWrapper = document.createElement('div');
@@ -1246,36 +1298,94 @@
             document.body.appendChild(stage);
 
             try {
-                updateProgress(60, '正在等待版面穩定...');
-                await new Promise(resolve => setTimeout(resolve, 400));
+                updateProgress(45, '正在等待外部樣式、圖片與字體載入...');
+                await Promise.all(cssWaits);
+
+                // 圖片：等載入完成；失敗的換成明示框並記錄，不假裝完整
+                const imgs = Array.from(container.querySelectorAll('img'));
+                await Promise.all(imgs.map(img => new Promise(resolve => {
+                    const src = img.getAttribute('src') || '';
+                    const name = img.getAttribute('alt') || src.split(/[?#]/)[0].split('/').pop() || '未命名圖片';
+                    let settled = false;
+                    const fail = () => {
+                        if (settled) return; settled = true;
+                        failedResources.push(`圖片「${name}」載入失敗`);
+                        const box = document.createElement('div');
+                        box.textContent = `［圖片載入失敗：${name}］`;
+                        box.style.cssText = 'border:1px dashed #dc2626;color:#dc2626;padding:8px;font-size:12px;display:inline-block';
+                        if (img.getAttribute('width')) box.style.width = img.getAttribute('width') + 'px';
+                        if (img.getAttribute('height')) box.style.height = img.getAttribute('height') + 'px';
+                        img.replaceWith(box);
+                        resolve();
+                    };
+                    if (img.complete && img.naturalWidth > 0) { resolve(); return; }
+                    if (img.complete && img.naturalWidth === 0 && src) { fail(); return; }
+                    const timer = setTimeout(fail, 8000);
+                    img.onload = () => { clearTimeout(timer); if (!settled) { settled = true; resolve(); } };
+                    img.onerror = () => { clearTimeout(timer); fail(); };
+                    if (/^https?:\/\//i.test(src) && !img.crossOrigin) {
+                        img.crossOrigin = 'anonymous';
+                        img.src = src; // 以 CORS 模式重載，避免畫布被污染導致整份失敗
+                    }
+                })));
+                if (document.fonts && document.fonts.ready) {
+                    await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]);
+                }
+                await new Promise(resolve => setTimeout(resolve, 300));
+
+                // 寬表格自動縮放 fit：量自然寬，超過內容寬就等比縮小，不溢出不裁切
+                let fitNote = '';
+                const naturalWidth = Math.max(container.scrollWidth, contentWrapper.scrollWidth);
+                if (naturalWidth > contentPx + 2) {
+                    const zoom = Math.max(0.4, contentPx / naturalWidth);
+                    contentWrapper.style.zoom = String(zoom);
+                    fitNote = `（寬表格已自動縮放 ${Math.round(zoom * 100)}% 塞進 A4，不裁切）`;
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                }
 
                 const contentHeight = container.scrollHeight;
-                const safeScale = contentHeight > 10000 ? 1 : 1.5;
+                // scale 2 清晰；超長文件受畫布上限限制時才降
+                const safeScale = contentHeight * 2 > 15000 ? Math.max(1, 15000 / contentHeight) : 2;
 
-                updateProgress(78, `正在輸出 PDF (總高度 ${contentHeight}px)...`);
+                updateProgress(78, `正在照原版面輸出 PDF（${landscape ? '橫式' : '直式'} A4）...`);
                 const opt = {
-                    margin: [8, 8, 8, 8],
+                    margin: [10, 10, 10, 10],
                     filename: outputFileName,
-                    image: { type: 'jpeg', quality: 0.90 },
+                    image: { type: 'jpeg', quality: 0.95 },
                     html2canvas: {
                         scale: safeScale,
                         useCORS: true,
-                        allowTaint: true,
+                        allowTaint: false,
+                        backgroundColor: '#ffffff',
                         logging: false,
                         scrollX: 0,
                         scrollY: 0,
                         x: 0,
                         y: 0,
-                        width: 794,
-                        windowWidth: 794
+                        width: contentPx,
+                        windowWidth: contentPx,
+                        imageTimeout: 15000
                     },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: getOutputOption() === 'landscape' ? 'landscape' : 'portrait' },
-                    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+                    // 依 CSS 分頁規則，表格列不切半行（tr 已設 break-inside:avoid）
+                    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'img'] }
                 };
 
                 convertedBlob = await html2pdf().set(opt).from(container).outputPdf('blob');
-                updateProgress(100, '轉換完成！');
-                await showSuccessResult(`已淨化無效資源並將報表轉換為 ${outputFileName}`);
+
+                // 頁數（供完成訊息；正式驗證在 showSuccessResult）
+                let pageCount = 0;
+                try {
+                    const txt = new TextDecoder('latin1').decode(new Uint8Array(await convertedBlob.arrayBuffer()));
+                    pageCount = (txt.match(/\/Type\s*\/Page[^s]/g) || []).length;
+                } catch (e) { /* 驗證步驟會攔 */ }
+
+                let msg = `已照原版面轉換為 ${outputFileName}${pageCount ? `（共 ${pageCount} 頁）` : ''}${fitNote}`;
+                if (failedResources.length) {
+                    const shown = failedResources.slice(0, 5).join('、');
+                    msg += `。⚠ 有 ${failedResources.length} 個資源載入失敗，PDF 該處不完整：${shown}${failedResources.length > 5 ? '…' : ''}。請確認原檔圖片/樣式可連線後再轉一次`;
+                }
+                await showSuccessResult(msg);
                 nativePrintBtn.classList.remove('hidden');
             } finally {
                 if (document.body.contains(stage)) document.body.removeChild(stage);
@@ -1799,12 +1909,20 @@
                 if (!ole.every((v,i) => bytes[i] === v)) throw new Error('產出不是有效的舊版 XLS（BIFF）格式');
                 const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
                 if (!wb.SheetNames.length) throw new Error('產出的 XLS 沒有工作表');
+                let xlsCells = 0;
+                wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1 }).forEach(r => r.forEach(c => { if (c !== '' && c != null) xlsCells++; })));
+                if (xlsCells === 0) throw new Error('產出的 XLS 全部是空白');
             } else if (ext === 'pdf') {
                 if (!head.startsWith('%PDF-')) throw new Error('產出不是有效的 PDF');
                 const tail = new TextDecoder('latin1').decode(bytes.slice(-2048));
                 if (!tail.includes('%%EOF')) throw new Error('產出的 PDF 不完整（缺 EOF）');
                 const all = new TextDecoder('latin1').decode(bytes);
-                if (!/\/Type\s*\/Page[^s]/.test(all)) throw new Error('產出的 PDF 沒有任何頁面');
+                const pageCount = (all.match(/\/Type\s*\/Page[^s]/g) || []).length;
+                if (pageCount === 0) throw new Error('產出的 PDF 沒有任何頁面');
+                // 非空白：要有實際內容（圖片或文字串流），只有空白頁不算成功
+                const hasContent = /\/Subtype\s*\/Image/.test(all) || /\bBT\b[\s\S]{0,200}?\bTj\b/.test(all) || /\/Length\s*[1-9]\d{3,}/.test(all);
+                if (!hasContent || blob.size < 1500) throw new Error('產出的 PDF 是空白頁，未提供下載');
+                return { pages: pageCount };
             } else if (ext === 'csv') {
                 const text = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
                 const lines = text.split(/\r?\n/).filter(l => l.replace(/[",]/g,'').trim().length > 0);
