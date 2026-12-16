@@ -114,7 +114,7 @@
         </div>
         <!-- 導航欄最下方固定專屬商標標記 (不影響操作與外觀) -->
         <div class="bg-slate-50/90 border-t border-slate-100 py-1 px-4 text-center select-none pointer-events-none">
-            <span class="text-[11px] font-medium text-slate-400 tracking-wide">温小玉♪(´ε｀ )偷懶一下_yhn</span> <span id="app-version" class="text-[11px] font-bold text-blue-600">v2026-12-16 23:00</span>
+            <span class="text-[11px] font-medium text-slate-400 tracking-wide">温小玉♪(´ε｀ )偷懶一下_yhn</span> <span id="app-version" class="text-[11px] font-bold text-blue-600">v2026-12-16 23:15</span>
         </div>
     </header>
 
@@ -815,30 +815,32 @@
 
         // PDF 可編輯版面：依座標分行分欄、偵測表格、保留字級
         // __EDITABLE_PDF_START__
-        function pdfItemsToDocxChildren(items, pageWidth, D) {
+        function pdfItemsToDocxChildren(items, pageWidth, D, pageHeight) {
             const { Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, BorderStyle, WidthType } = D;
             const norm = items.filter(i => i.str && i.str.trim()).map(i => ({
                 str: i.str, x: i.transform[4], y: i.transform[5],
                 w: i.width || 0,
-                size: Math.max(8, Math.round(Math.hypot(i.transform[0], i.transform[1]) || i.height || 11)),
+                size: Math.max(8, Math.round(Math.hypot(i.transform[0], i.transform[1]) || i.height || 12)),
                 bold: /bold/i.test(i.fontName || '')
             })).sort((a, b) => b.y - a.y || a.x - b.x);
             if (!norm.length) return [];
             const sizes = norm.map(i => i.size).sort((a, b) => a - b);
-            const median = sizes[Math.floor(sizes.length / 2)] || 11;
+            const median = sizes[Math.floor(sizes.length / 2)] || 12;
+            const bodyPt = median >= 10 && median <= 14 ? 12 : Math.min(14, Math.max(10, median));
             const minX = Math.min(...norm.map(i => i.x));
-            // 分行
+            const maxEnd = Math.max(...norm.map(i => i.x + i.w));
             const lines = [];
             norm.forEach(it => {
                 const line = lines.find(l => Math.abs(l.y - it.y) <= Math.max(2, it.size * 0.4));
-                if (line) { line.items.push(it); }
-                else lines.push({ y: it.y, items: [it] });
+                if (line) line.items.push(it); else lines.push({ y: it.y, items: [it] });
             });
             lines.sort((a, b) => b.y - a.y);
             lines.forEach(l => {
                 l.items.sort((a, b) => a.x - b.x);
                 l.size = Math.max(...l.items.map(i => i.size));
-                // 分段：間距大 = 分欄/表格格
+                l.x = l.items[0].x;
+                l.endX = Math.max(...l.items.map(i => i.x + i.w));
+                l.bold = l.items.some(i => i.bold);
                 l.segs = [];
                 l.items.forEach(it => {
                     const last = l.segs[l.segs.length - 1];
@@ -846,25 +848,39 @@
                         last.items.push(it); last.endX = Math.max(last.endX, it.x + it.w);
                     } else l.segs.push({ x: it.x, endX: it.x + it.w, items: [it] });
                 });
+                l.leadingIndent = /^[\u3000\s]{2,}/.test(l.items[0].str);
+                l.text = l.segs.map(sg => sg.items.map(i => i.str).join('')).join('　').replace(/\s+/g, ' ').trim();
+            });
+            // 去除頁碼行（頁首/頁尾位置的純數字、第X頁、X/Y）
+            const H = pageHeight || 842;
+            const kept = lines.filter(l => {
+                const t = l.text.replace(/\s/g, '');
+                const isPageNum = /^[-–—]?\d{1,4}[-–—]?$/.test(t) || /^第\d+頁(共\d+頁)?$/.test(t) || /^\d+\/\d+$/.test(t);
+                const atEdge = l.y < 64 || l.y > H - 64;
+                return !(isPageNum && atEdge);
             });
             const segText = seg => seg.items.map(i => i.str).join('').replace(/\s+/g, ' ').trim();
-            const runFor = (seg, forceBold) => new TextRun({
-                text: segText(seg), font: 'Microsoft JhengHei',
-                size: Math.min(72, Math.max(16, Math.round(Math.max(...seg.items.map(i => i.size)) * 2))),
-                bold: !!forceBold || seg.items.some(i => i.bold)
-            });
+            const joinText = (a, b) => {
+                if (!a) return b; if (!b) return a;
+                const needSpace = /[A-Za-z0-9]$/.test(a) && /^[A-Za-z0-9]/.test(b);
+                return a + (needSpace ? ' ' : '') + b;
+            };
+            const isArticle = t => /^第[一二三四五六七八九十百千零\d]+條/.test(t);
+            const isChapter = t => /^第[一二三四五六七八九十百千零\d]+[章節編]/.test(t);
+            const isList = t => /^([（(][一二三四五六七八九十\d]+[）)]|[一二三四五六七八九十]+[、．.]|\d+[、．.)）])/.test(t);
+            const isTitleLine = l => l.size >= median * 1.25 || l.size >= 16;
             const children = [];
+            const makeRun = (text, pt, bold) => new TextRun({ text, font: 'Microsoft JhengHei', size: Math.round(pt * 2), bold: !!bold });
             let i = 0;
-            while (i < lines.length) {
-                const line = lines[i];
-                // 表格偵測：連續 >=2 行、每行 >=2 段、段起點對齊
-                if (line.segs.length >= 2) {
-                    const rows = [line];
-                    let j = i + 1;
-                    while (j < lines.length && lines[j].segs.length >= 2 &&
-                           Math.abs(lines[j].segs.length - line.segs.length) <= 1 &&
-                           lines[j].segs.every((sg, k) => !line.segs[k] || Math.abs(sg.x - line.segs[k].x) <= 16)) {
-                        rows.push(lines[j]); j++;
+            while (i < kept.length) {
+                const line = kept[i];
+                // 表格偵測：連續>=2行、每行>=2段、段起點對齊，且非條文/清單行
+                if (line.segs.length >= 2 && !isArticle(line.text) && !isList(line.text)) {
+                    const rows = [line]; let j = i + 1;
+                    while (j < kept.length && kept[j].segs.length >= 2 && !isArticle(kept[j].text) &&
+                           Math.abs(kept[j].segs.length - line.segs.length) <= 1 &&
+                           kept[j].segs.every((sg, k) => !line.segs[k] || Math.abs(sg.x - line.segs[k].x) <= 16)) {
+                        rows.push(kept[j]); j++;
                     }
                     if (rows.length >= 2) {
                         const cols = Math.max(...rows.map(r => r.segs.length));
@@ -873,14 +889,30 @@
                             const xs = rows.map(r => r.segs[c] && r.segs[c].x).filter(v => v != null);
                             colX.push(xs.length ? Math.min(...xs) : (colX[c - 1] || minX) + 80);
                         }
-                        const border = { style: BorderStyle.SINGLE, size: 4, color: '999999' };
+                        // 儲存格多行合併：後續單段行對齊某欄且行距小，併入最後一列該格
+                        const cellTexts = rows.map(r => Array.from({ length: cols }, (_, c) => r.segs[c] ? segText(r.segs[c]) : ''));
+                        while (j < kept.length && kept[j].segs.length === 1 && !isArticle(kept[j].text) && !isList(kept[j].text)) {
+                            const prevY = rows[rows.length - 1].y;
+                            const cIdx = colX.findIndex(cx => Math.abs(kept[j].x - cx) <= 16);
+                            if (cIdx < 0 || prevY - kept[j].y > kept[j].size * 2.2) break;
+                            cellTexts[cellTexts.length - 1][cIdx] = joinText(cellTexts[cellTexts.length - 1][cIdx], kept[j].text);
+                            rows.push(kept[j]); j++;
+                        }
+                        const totalW = 9360;
+                        const rawW = colX.map((cx, c) => Math.max(40, (colX[c + 1] || maxEnd) - cx));
+                        const sumW = rawW.reduce((a, b) => a + b, 0);
+                        const border = { style: BorderStyle.SINGLE, size: 4, color: '666666' };
                         children.push(new Table({
-                            width: { size: 100, type: WidthType.PERCENTAGE },
+                            width: { size: totalW, type: WidthType.DXA },
+                            columnWidths: rawW.map(w => Math.round(totalW * w / sumW)),
                             borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
-                            rows: rows.map((r, ri) => new TableRow({
-                                children: Array.from({ length: cols }, (_, c) => new TableCell({
-                                    width: { size: Math.max(600, Math.round(((colX[c + 1] || pageWidth - 36) - colX[c]) * 20)), type: WidthType.DXA },
-                                    children: [new Paragraph({ children: r.segs[c] ? [runFor(r.segs[c], ri === 0)] : [] })]
+                            rows: cellTexts.map((cells, ri) => new TableRow({
+                                children: cells.map((txt, c) => new TableCell({
+                                    width: { size: Math.round(totalW * rawW[c] / sumW), type: WidthType.DXA },
+                                    children: [new Paragraph({
+                                        spacing: { line: 300, after: 40 },
+                                        children: txt ? [makeRun(txt, Math.min(bodyPt, 11), ri === 0)] : []
+                                    })]
                                 }))
                             }))
                         }));
@@ -888,20 +920,42 @@
                         i = j; continue;
                     }
                 }
-                // 一般段落/標題
-                const isTitle = line.size >= median * 1.3 || line.size >= 16;
-                const lineEnd = Math.max(...line.segs.map(sg => sg.endX));
-                const centered = isTitle && Math.abs(line.segs[0].x - (pageWidth - lineEnd)) <= 40 && line.segs[0].x > minX + 20;
-                const next = lines[i + 1];
-                const gap = next ? Math.max(0, line.y - next.y - line.size) : 6;
+                // 標題 / 章 / 條：獨立段
+                if (isTitleLine(line) || isChapter(line.text) || isArticle(line.text)) {
+                    const centered = isTitleLine(line) && Math.abs(line.x - (pageWidth - line.endX)) <= 48 && line.x > minX + 16;
+                    children.push(new Paragraph({
+                        alignment: centered ? AlignmentType.CENTER : AlignmentType.LEFT,
+                        spacing: { line: 360, before: isArticle(line.text) || isChapter(line.text) ? 240 : 120, after: 120 },
+                        children: [makeRun(line.text, isTitleLine(line) ? Math.min(22, Math.max(16, line.size)) : Math.max(bodyPt, 12), true)]
+                    }));
+                    i++; continue;
+                }
+                // 一般段落：合併同段多行
+                const paraLines = [line]; let j = i + 1;
+                while (j < kept.length) {
+                    const prev = paraLines[paraLines.length - 1], next = kept[j];
+                    if (isTitleLine(next) || isArticle(next.text) || isChapter(next.text) || isList(next.text)) break;
+                    if (next.segs.length >= 2 && paraLines.length >= 1 && kept[j + 1] && kept[j + 1].segs.length >= 2) break; // 表格開始
+                    const gap = prev.y - next.y;
+                    if (gap > prev.size * 2.1) break; // 段距大 = 新段
+                    if (Math.abs(next.size - line.size) > 2) break;
+                    const nextIndented = next.x > minX + bodyPt * 1.6;
+                    const prevFull = prev.endX > maxEnd - bodyPt * 2.5;
+                    const prevEnded = /[。；：！？]$/.test(prev.text);
+                    if (nextIndented && !isList(paraLines[0].text) && (prevEnded || !prevFull)) break; // 首行縮排 = 新段（清單續行除外）
+                    if (prevEnded && next.x > minX + bodyPt * 0.8 && gap > prev.size * 1.7) break;
+                    paraLines.push(next); j++;
+                }
+                const text = paraLines.reduce((acc, l) => joinText(acc, l.text), '');
+                const list = isList(line.text);
+                const noIndent = list || (!line.leadingIndent && line.x <= minX + 2 && /^(甲方|乙方)/.test(text)) || /^(甲方|乙方|立契約|中華民國|日期|簽章)/.test(text) || line.x > minX + bodyPt * 6;
                 children.push(new Paragraph({
-                    alignment: centered ? AlignmentType.CENTER : AlignmentType.LEFT,
-                    indent: centered ? undefined : { left: Math.min(1440, Math.max(0, Math.round((line.segs[0].x - minX) * 20))) },
-                    spacing: { after: Math.min(480, Math.round(gap * 20)) },
-                    children: line.segs.map((sg, k) => k === 0 ? runFor(sg, isTitle)
-                        : new TextRun({ text: '　' + segText(sg), font: 'Microsoft JhengHei', size: Math.max(16, line.size * 2), bold: isTitle }))
+                    alignment: AlignmentType.JUSTIFY,
+                    indent: list ? { left: 480, hanging: 480 } : (line.leadingIndent ? { firstLine: 480 } : (noIndent ? { left: Math.min(1440, Math.max(0, Math.round((line.x - minX) * 20))) } : { firstLine: 480 })),
+                    spacing: { line: 360, after: 120 },
+                    children: [makeRun(text, bodyPt, line.bold && paraLines.length === 1)]
                 }));
-                i++;
+                i = j;
             }
             return children;
         }
@@ -1055,7 +1109,7 @@
                 } else if (opt === 'editable' && items.length > 0) {
                     textPages++;
                     const vp = page.getViewport({ scale: 1 });
-                    docChildren.push(...pdfItemsToDocxChildren(items, vp.width, D));
+                    docChildren.push(...pdfItemsToDocxChildren(items, vp.width, D, vp.height));
                     docChildren.push(...await extractPageImages(page, D));
                 } else if (opt === 'text' && items.length > 0) {
                     textPages++;
@@ -1096,7 +1150,7 @@
             if (docChildren.length === 0) throw new Error(getOutputOption() === 'text' ? 'PDF 沒有可提取文字，請改用保留原版面' : 'PDF 沒有可轉換的頁面影像，未產出檔案');
             updateProgress(90, '正在封裝 Word (.docx) 文件...');
             const doc = new Document({
-                sections: [{ properties: { page: { margin: { top: 360, bottom: 360, left: 360, right: 360 } } }, children: docChildren }]
+                sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1273, right: 1273 } } }, children: docChildren }]
             });
 
             convertedBlob = await Packer.toBlob(doc);
