@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#2563eb">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="隨身轉換箱">
@@ -111,7 +114,7 @@
         </div>
         <!-- 導航欄最下方固定專屬商標標記 (不影響操作與外觀) -->
         <div class="bg-slate-50/90 border-t border-slate-100 py-1 px-4 text-center select-none pointer-events-none">
-            <span class="text-[11px] font-medium text-slate-400 tracking-wide">温小玉♪(´ε｀ )偷懶一下_yhn</span>
+            <span class="text-[11px] font-medium text-slate-400 tracking-wide">温小玉♪(´ε｀ )偷懶一下_yhn</span> <span id="app-version" class="text-[11px] font-bold text-blue-600">v2026-12-16 22:45</span>
         </div>
     </header>
 
@@ -212,10 +215,10 @@
             <!-- 當前工具標題與說明 -->
             <div class="text-center mb-6">
                 <div id="tool-badge" class="inline-flex items-center px-4 py-1.5 rounded-full text-sm sm:text-base font-bold bg-blue-50 text-blue-700 mb-3">
-                    智能雙引擎：文字提取 ＋ 掃描圖片無損轉入
+                    可編輯版面預設・掃描檔自動 OCR 辨識成文字
                 </div>
                 <h2 id="tool-title" class="text-[26px] sm:text-4xl font-extrabold leading-tight text-slate-900">PDF 轉換為 Word (.docx)</h2>
-                <p id="tool-desc" class="text-[15px] sm:text-lg leading-relaxed text-slate-500 mt-3">保留版面會將每頁轉成圖片放入 Word；文字提取模式可編輯，但不保留表格與欄位位置。</p>
+                <p id="tool-desc" class="text-[15px] sm:text-lg leading-relaxed text-slate-500 mt-3">預設可編輯版面：文字型 PDF 依位置還原標題、段落與表格；掃描檔沒有文字層，會自動 OCR 辨識成可編輯文字（首次需下載辨識模型，檔案仍只在本機處理）。</p>
             </div>
 
             <!-- 輸出方式（只有真的有效果的模式才顯示） -->
@@ -331,7 +334,7 @@
                 </div>
                 <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
                     <p class="font-bold text-slate-800">2. 掃描或拍照 PDF 也能轉 Word 嗎？</p>
-                    <p class="leading-relaxed"><b>可以！</b>新版已內建智能雙引擎：文字型 PDF 會提取可編輯段落；純掃描圖片 PDF 則會自動高清渲染並完整嵌入 Word 頁面中，絕不變空白。</p>
+                    <p class="leading-relaxed"><b>可以！</b>新版已內建智能雙引擎：文字型 PDF 會提取可編輯段落；純掃描圖片 PDF 會自動 OCR 辨識（繁體中文＋英文）成可編輯文字段落；OCR 失敗才退回圖片頁並明說。首次 OCR 需連網下載辨識模型，檔案本身不外傳。</p>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
                     <p class="font-bold text-slate-800">3. 系統匯出的 HTML 報表也能轉嗎？</p>
@@ -391,7 +394,7 @@
                 badge: '預設可編輯版面，表格與標題一起保留',
                 badgeColor: 'bg-blue-50 text-blue-600',
                 title: 'PDF 轉換為 Word (.docx)',
-                desc: '可編輯版面會依文字位置還原標題、段落與表格，轉完可直接改字；掃描檔沒有文字層，會自動保留原版面圖片。',
+                desc: '預設可編輯版面：文字型依位置還原標題、段落與表格；掃描檔自動 OCR 成可編輯文字，轉完可直接改字。',
                 accept: '.pdf,application/pdf',
                 hint: '請選擇副檔名為 .pdf 的文件',
                 iconClass: 'fa-solid fa-file-pdf',
@@ -929,6 +932,59 @@
             return out;
         }
 
+
+        // ===== 掃描檔 OCR（Tesseract.js，繁中+英文；需要時才載入）=====
+        let ocrWorkerPromise = null;
+        function loadTesseract() {
+            if (typeof Tesseract !== 'undefined') return Promise.resolve();
+            return new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+                sc.onload = () => resolve();
+                sc.onerror = () => reject(new Error('OCR 模組載入失敗（可能沒網路）'));
+                document.head.appendChild(sc);
+            });
+        }
+        async function getOcrWorker(onLog) {
+            await loadTesseract();
+            if (!ocrWorkerPromise) {
+                ocrWorkerPromise = Tesseract.createWorker(['chi_tra', 'eng'], 1, { logger: m => { if (onLog) onLog(m); } })
+                    .catch(e => { ocrWorkerPromise = null; throw e; });
+            }
+            return ocrWorkerPromise;
+        }
+        // 回傳可編輯段落陣列；辨識不到文字回傳 null
+        async function ocrPageToParagraphs(page, D, pageNum, totalPages) {
+            const baseVp = page.getViewport({ scale: 1 });
+            const scale = Math.min(2.2, 2000 / baseVp.width);
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+            try {
+                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+                const worker = await getOcrWorker(m => {
+                    if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                        const pct = 10 + Math.round(((pageNum - 1 + m.progress) / totalPages) * 75);
+                        updateProgress(pct, `掃描檔 OCR 辨識中：第 ${pageNum} / ${totalPages} 頁（${Math.round(m.progress * 100)}%）`);
+                    } else if (m && /loading|initializing|downloading/i.test(m.status || '')) {
+                        updateProgress(12, '正在下載 OCR 辨識模型（首次較久，檔案仍在本機）...');
+                    }
+                });
+                const { data } = await worker.recognize(canvas);
+                const cleanOcr = t => t.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1').trim();
+                const lines = (data.lines && data.lines.length)
+                    ? data.lines.map(l => cleanOcr(l.text || '')).filter(Boolean)
+                    : (data.text || '').split(/\n+/).map(cleanOcr).filter(Boolean);
+                if (!lines.length) return null;
+                return lines.map(t => new D.Paragraph({
+                    children: [new D.TextRun({ text: t, font: 'Microsoft JhengHei', size: 22 })],
+                    spacing: { after: 80 }
+                }));
+            } finally {
+                canvas.width = 0; canvas.height = 0; // 釋放手機記憶體
+            }
+        }
+
         async function convertPdfToWord(file) {
             if (typeof pdfjsLib === 'undefined' || typeof window.docx === 'undefined') {
                 throw new Error('PDF 或 Word 轉換模組尚未載入完成，請重新整理頁面');
@@ -946,7 +1002,7 @@
             const D = window.docx;
             const { Document, Packer, Paragraph, TextRun, ImageRun, PageBreak } = D;
             const docChildren = [];
-            let scannedPages = 0;
+            let scannedPages = 0, textPages = 0, ocrPages = 0, imagePages = 0; const ocrErrors = [];
             const renderImagePage = async (page) => {
                 const viewport = page.getViewport({ scale: 2.2 });
                 const canvas = document.createElement('canvas');
@@ -967,15 +1023,28 @@
                 const items = textContent.items.filter(item => item.str && item.str.trim().length > 0);
 
                 const opt = getOutputOption();
-                if (opt === 'editable' && items.length > 0) {
+                if ((opt === 'editable' || opt === 'text') && items.length === 0) {
+                    // 掃描檔無文字層：OCR 成可編輯文字，失敗才退回圖片並明說
+                    scannedPages++;
+                    let paras = null;
+                    try { paras = await ocrPageToParagraphs(page, D, pageNum, totalPages); }
+                    catch (e) { ocrErrors.push(e.message || 'OCR 失敗'); }
+                    if (paras && paras.length) {
+                        ocrPages++;
+                        if (ocrPages === 1) docChildren.push(new Paragraph({ children: [new TextRun({ text: '（本頁為掃描檔，已 OCR 辨識為可編輯文字，請校對）', font: 'Microsoft JhengHei', size: 18, color: '888888' })] }));
+                        docChildren.push(...paras);
+                    } else {
+                        imagePages++;
+                        docChildren.push(new Paragraph({ children: [new TextRun({ text: '（掃描檔 OCR 辨識失敗，本頁保留原版面圖片，不能編輯）', font: 'Microsoft JhengHei', size: 20, color: '888888' })] }));
+                        docChildren.push(await renderImagePage(page));
+                    }
+                } else if (opt === 'editable' && items.length > 0) {
+                    textPages++;
                     const vp = page.getViewport({ scale: 1 });
                     docChildren.push(...pdfItemsToDocxChildren(items, vp.width, D));
                     docChildren.push(...await extractPageImages(page, D));
-                } else if (opt === 'editable' && items.length === 0) {
-                    scannedPages++;
-                    docChildren.push(new Paragraph({ children: [new TextRun({ text: '（掃描檔無法編輯，已保留原版面）', font: 'Microsoft JhengHei', size: 20, color: '888888' })] }));
-                    docChildren.push(await renderImagePage(page));
                 } else if (opt === 'text' && items.length > 0) {
+                    textPages++;
                     let lastY = null;
                     let lineText = '';
                     items.forEach(item => {
@@ -1000,8 +1069,10 @@
                         }));
                     }
                 } else if (opt !== 'text') {
+                    imagePages++;
                     docChildren.push(await renderImagePage(page));
                 }
+                if (page.cleanup) page.cleanup();
 
                 if (pageNum < totalPages) {
                     docChildren.push(new Paragraph({ children: [new PageBreak()] }));
@@ -1016,7 +1087,11 @@
 
             convertedBlob = await Packer.toBlob(doc);
             updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已成功轉換共 ${totalPages} 頁為 ${outputFileName}` + (scannedPages ? `（其中 ${scannedPages} 頁是掃描檔無法編輯，已保留原版面）` : ''));
+            const kindParts = [];
+            if (textPages) kindParts.push(`${textPages} 頁文字型（可編輯）`);
+            if (ocrPages) kindParts.push(`${ocrPages} 頁掃描型已 OCR（可編輯，請校對）`);
+            if (imagePages) kindParts.push(`${imagePages} 頁圖片（不能編輯${getOutputOption() === 'preserve' ? '，你選的是保留原版面' : '，OCR 辨識失敗'}）`);
+            await showSuccessResult(`已成功轉換共 ${totalPages} 頁為 ${outputFileName}：` + kindParts.join('、') + (ocrErrors.length ? `（OCR 錯誤：${ocrErrors[0]}）` : ''));
         }
 
         // ==========================================
