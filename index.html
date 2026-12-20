@@ -1,2592 +1,672 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
+<!doctype html>
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#2563eb">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="隨身轉換箱">
-    <title>免費文件轉換工具箱 - PDF轉Word / Excel互轉</title>
-    <!-- 動態書籤 Favicon、iOS 主畫面圖示與 PWA Manifest 掛載點 -->
-    <link id="dynamic-favicon" rel="icon" type="image/png" href="">
-    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
-    <link id="dynamic-manifest" rel="manifest" href="">
-    <!-- 引入 Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Google Fonts (Noto Sans TC & Inter) -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- 引入 FontAwesome 圖示 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- 核心轉換函式庫 (純前端執行，免後端伺服器) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
-                    },
-                    colors: {
-                        brand: {
-                            50: '#eff6ff',
-                            100: '#dbeafe',
-                            500: '#3b82f6',
-                            600: '#2563eb',
-                            700: '#1d4ed8',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        /* 預覽與列印（修復版新增） */
-        #preview-content { max-height: 55vh; overflow: auto; -webkit-overflow-scrolling: touch; }
-        #preview-content table, .print-doc table { border-collapse: collapse; width: 100%; font-size: 13px; }
-        #preview-content th, #preview-content td, .print-doc th, .print-doc td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; word-break: break-word; }
-        #preview-content th, .print-doc th { background: #f1f5f9; font-weight: 700; }
-        #preview-content pre, .print-doc pre { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; line-height: 1.55; }
-        #preview-content p, .print-doc p { margin: 0 0 8px; line-height: 1.65; font-size: 14.5px; }
-        #preview-content img, .print-doc img { max-width: 100%; height: auto; display: block; margin: 8px auto; }
-        #preview-content iframe { width: 100%; height: 55vh; border: 0; }
-        #mode-panel { transition: none; }
-        #print-area { display: none; }
-        * { -webkit-tap-highlight-color: transparent; }
-        body { background:#fff; }
-        select { max-width:100%; }
-        .mode-row-label { overflow-wrap:anywhere; }
-        html,body{overflow-x:hidden;max-width:100vw}
-        #tool-title{text-wrap:balance}
-        #tool-desc{text-wrap:pretty;max-width:34em;margin-left:auto;margin-right:auto}
-        .header-subtitle{white-space:nowrap}
-        @media (max-width:480px){ .header-subtitle{font-size:11px!important;letter-spacing:-.02em} .privacy-pill{padding:.4rem .55rem!important;font-size:12px!important} }
-        @media print {
-            body.printing > *:not(#print-area) { display: none !important; }
-            body.printing #print-area { display: block !important; }
-            #print-area { color: #000; background: #fff; }
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<!-- 動態分頁／書籤 Favicon 與 iOS 主畫面圖示（換圖示時同步更新） -->
+<link id="dynamicFavicon" rel="icon" type="image/png" href="">
+<link id="dynamicAppleIcon" rel="apple-touch-icon" href="">
+<title>隨身文件轉換箱｜免費文件轉換工具</title>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef2f7; --ink:#16202e; --muted:#5b6b7d;
+  --line:#dde4ec; --accent:#1d4ed8; --accent-ink:#ffffff; --accent-soft:#e3ebfd;
+  --ok:#137a4a; --ok-soft:#e2f3ea; --warn:#9a5b00; --warn-soft:#fdf0d8; --err:#b42318;
+  --amber-bg:#fff8e6; --amber-line:#f2c14e; --amber-ink:#8a5a00;
+  --radius:16px; --shadow:0 10px 30px rgba(22,32,46,.08);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10151d;--surface:#18202c;--surface2:#1f2938;--ink:#eef3f9;--muted:#a5b4c6;--line:#2b384a;--accent:#5b8cff;--accent-ink:#0b1526;--accent-soft:#22355c;--ok:#5fd39a;--ok-soft:#173528;--warn:#f2c069;--warn-soft:#3a2d12;--err:#ff9a8f;--amber-bg:#3a2d12;--amber-line:#a87b1f;--amber-ink:#f2c069;--shadow:0 10px 30px rgba(0,0,0,.35)}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer}
+/* sticky category nav */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0}
+.nav .brand{font-weight:800;margin-right:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}
+.logo-btn{width:46px;height:46px;min-height:46px;padding:0;border:2px solid var(--amber-line);border-radius:14px;background:var(--amber-bg);overflow:hidden;flex:none;cursor:pointer}
+.logo-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.logo-btn:hover{border-color:var(--accent)}
+.logo-btn:focus-visible,.btn-swap:focus-visible,.btn-restore:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+.brand-name{font-size:17px;white-space:nowrap}
+.btn-swap{border:1px solid var(--amber-line);background:var(--amber-bg);color:var(--amber-ink);border-radius:999px;padding:6px 13px;font-weight:700;font-size:14px;white-space:nowrap}
+.btn-restore{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 13px;font-weight:700;font-size:14px;white-space:nowrap}
+.logo-note{margin:0 0 10px;background:var(--amber-bg);color:var(--amber-ink);border:1px solid var(--amber-line);border-radius:12px;padding:9px 14px;font-size:14.5px;font-weight:600}
+.pill{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 16px;font-weight:600;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;min-height:44px}
+.pill[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* hero */
+.hero{display:grid;grid-template-columns:1fr 1.05fr;gap:36px;align-items:center;padding:44px 0 34px}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.04em;margin:0 0 8px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.18;margin:0 0 14px;letter-spacing:-.01em}
+.lede{color:var(--muted);font-size:18px;margin:0 0 22px;max-width:34em}
+.trust{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px;padding:0;list-style:none}
+.trust li{background:var(--ok-soft);color:var(--ok);font-weight:700;border-radius:999px;padding:7px 14px;font-size:15px}
+.hero-note{color:var(--muted);font-size:15px;margin:0}
+/* workspace */
+.work{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:24px;scroll-margin-top:84px}
+.work-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.work h2{margin:0;font-size:24px}
+.work .fmt{color:var(--accent);font-weight:700;background:var(--accent-soft);border-radius:999px;padding:3px 12px;font-size:14px}
+.work-desc{color:var(--muted);margin:8px 0 16px}
+.drop{border:2px dashed var(--line);border-radius:var(--radius);background:var(--surface2);padding:30px 18px;text-align:center;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop svg{display:block;margin:0 auto 10px;color:var(--accent)}
+.drop strong{font-size:18px;display:block}
+.drop span{color:var(--muted);font-size:15px}
+.drop button{margin-top:14px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:10px 26px;font-weight:700}
+.files{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.files li{display:flex;gap:10px;align-items:center;background:var(--surface2);border-radius:12px;padding:9px 12px;min-height:44px}
+.files .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.files .sz{color:var(--muted);font-size:14px;white-space:nowrap}
+.files button{border:0;background:transparent;color:var(--err);font-weight:700;padding:6px 8px}
+.opts{display:grid;gap:12px;margin-top:16px}
+.opts label{font-weight:700;display:grid;gap:6px}
+.opts select,.opts input[type=text]{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 12px;width:100%}
+.opts input[type=range]{width:100%;min-height:44px}
+.opts .hint{color:var(--muted);font-weight:400;font-size:14px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn-primary{flex:1;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:12px 22px;font-weight:800;font-size:17px}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-ghost{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 18px;font-weight:700}
+.status{margin-top:14px;border-radius:12px;padding:12px 14px;display:none;white-space:pre-wrap;word-break:break-word}
+.status.show{display:block}
+.status.info{background:var(--accent-soft)}
+.status.ok{background:var(--ok-soft);color:var(--ok);font-weight:600}
+.status.err{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.results{display:grid;gap:8px;margin-top:12px}
+.results a{display:flex;justify-content:space-between;gap:10px;background:var(--ok-soft);color:var(--ink);text-decoration:none;font-weight:700;border-radius:12px;padding:12px 14px;min-height:48px;align-items:center}
+.results a span:last-child{color:var(--ok);white-space:nowrap}
+/* sections */
+section.block{padding:30px 0;scroll-margin-top:76px}
+.sec-head{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.sec-head h2{font-size:28px;margin:0}
+.sec-head p{color:var(--muted);margin:0}
+.search{width:100%;max-width:420px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 14px;margin:14px 0 4px}
+.group{margin-top:26px;scroll-margin-top:84px}
+.group h3{font-size:19px;margin:0 0 4px}
+.group .gdesc{color:var(--muted);margin:0 0 14px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tool{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:grid;gap:6px;align-content:start;transition:border-color .15s,box-shadow .15s}
+.tool:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.tool[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.tool .ic{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
+.tool b{font-size:17px}
+.tool small{color:var(--muted);font-size:14.5px;line-height:1.5}
+.tool .tag{justify-self:start;font-size:13px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px}
+.empty{display:none;color:var(--muted);padding:18px 0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;display:grid;place-items:center;margin-bottom:10px}
+.step b{display:block;margin-bottom:4px}
+.step p{color:var(--muted);margin:0;font-size:15px}
+.faq{display:grid;gap:10px;margin-top:16px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:4px 20px}
+summary{font-weight:700;cursor:pointer;padding:14px 0;min-height:44px}
+details p{color:var(--muted);margin:0 0 16px}
+footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+#renderHost{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111;padding:40px;font-size:15px;line-height:1.6}
+#renderHost table{border-collapse:collapse;width:100%}
+#renderHost td,#renderHost th{border:1px solid #999;padding:5px 8px;word-break:break-word}
+#renderHost img{max-width:100%}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;gap:22px;padding:28px 0 22px}
+  .grid,.steps{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  .wrap{padding:0 16px}
+  .grid,.steps{grid-template-columns:1fr}
+  .work{padding:18px}
+  .nav-in{gap:6px;padding:8px 0}
+  .nav .brand{width:100%;min-height:36px}
+  .pill{padding:6px 12px;font-size:15px}
+}
+</style>
 </head>
-<body class="bg-white text-slate-800 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
-    <!-- 專屬開發者商標宣告: 温小玉♪(´ε｀ )偷懶一下_yhn -->
-
-    <!-- 頂部導覽列 -->
-    <header class="bg-white border-b border-slate-200 shadow-sm">
-        <div class="max-w-3xl mx-auto px-3 sm:px-6 py-4 flex items-center justify-between gap-2">
-            <div class="flex items-center space-x-2 min-w-0 flex-1">
-                <!-- 點擊 LOGO 可自訂上傳專屬書籤/PWA圖片 -->
-                <div onclick="document.getElementById('custom-logo-input').click()" title="點擊更換專屬書籤與 PWA LOGO 圖片" class="relative w-12 h-12 sm:w-16 sm:h-16 rounded-[20px] bg-amber-100 border-[3px] border-amber-300 overflow-hidden flex items-center justify-center shadow-md cursor-pointer group flex-shrink-0">
-                    <img id="header-logo-img" src="" alt="App Logo" class="w-full h-full object-cover">
-                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <i class="fa-solid fa-camera text-white text-xs"></i>
-                    </div>
-                    <input type="file" id="custom-logo-input" accept="image/*" class="hidden">
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
-                        <h1 class="font-extrabold text-lg sm:text-2xl leading-tight text-slate-900 whitespace-nowrap">隨身文件轉換箱</h1>
-                        <button onclick="document.getElementById('custom-logo-input').click()" class="text-xs px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-300 whitespace-nowrap hover:bg-amber-100 font-semibold transition-colors" title="上傳自己的圖片作為書籤與主畫面圖示">
-                            換圖示
-                        </button>
-                    </div>
-                    <p class="header-subtitle text-sm text-slate-500 font-medium mt-1">100% 免費・支援 PWA 安裝・本機安全處理</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2 flex-shrink-0">
-                <button id="pwa-install-btn" onclick="triggerPwaInstall()" class="hidden inline-flex items-center px-2.5 py-1.5 rounded-full text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 shadow-sm transition-all">
-                    <i class="fa-solid fa-download mr-1"></i>安裝 App
-                </button>
-                <span class="privacy-pill inline-flex items-center px-3.5 py-2 rounded-full text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-300 whitespace-nowrap">
-                    <i class="fa-solid fa-shield-halved mr-1.5"></i>隱私保護
-                </span>
-            </div>
-        </div>
-        <!-- 導航欄最下方固定專屬商標標記 (不影響操作與外觀) -->
-        <div class="bg-slate-50/90 border-t border-slate-100 py-1 px-4 text-center select-none pointer-events-none">
-            <span class="text-[11px] font-medium text-slate-400 tracking-wide">温小玉♪(´ε｀ )偷懶一下_yhn</span> <span id="app-version" class="text-[11px] font-bold text-blue-600">v2026-12-16 23:15</span>
-        </div>
-    </header>
-
-    <!-- 主要內容區 -->
-    <main class="flex-grow max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
-
-        <!-- 相機與照片掃描 -->
-        <section aria-label="相機與照片掃描" class="space-y-3">
-            <div class="grid grid-cols-2 gap-3">
-                <button id="camera-scan-btn" type="button" class="min-h-[64px] px-3 py-4 rounded-[22px] bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-lg sm:text-2xl font-extrabold shadow-sm transition-all flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-camera"></i>拍照掃描
-                </button>
-                <button id="import-photo-btn" type="button" class="min-h-[64px] px-3 py-4 rounded-[22px] bg-white hover:bg-blue-50 active:scale-[0.98] text-blue-700 border-2 border-blue-600 text-lg sm:text-2xl font-extrabold shadow-sm transition-all flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-images"></i>匯入照片
-                </button>
-            </div>
-            <div id="photo-list-wrap" class="hidden bg-white rounded-[22px] border border-slate-300 shadow-sm p-4 space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                    <span id="photo-count" class="font-extrabold text-slate-800">已選 0 張照片</span>
-                    <button id="photo-clear-btn" type="button" class="min-h-[44px] px-3 text-red-600 font-bold">全部清除</button>
-                </div>
-                <div id="photo-list" class="space-y-2"></div>
-                <button id="photo-convert-btn" type="button" class="w-full min-h-[56px] rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-lg font-extrabold">開始轉換</button>
-            </div>
-            <label class="flex items-center justify-between gap-3 text-sm font-bold text-slate-600">掃描輸出
-                <select id="scan-output-select" class="flex-1 min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base font-bold text-slate-800">
-                    <option value="pdf">PDF</option>
-                    <option value="docx">Word 圖片頁</option>
-                </select>
-            </label>
-            <input type="file" id="camera-input" accept="image/*" capture="environment" multiple class="hidden">
-            <input type="file" id="import-photo-input" accept="image/*" multiple class="hidden">
-        </section>
-
-        <!-- 功能選項預設收合：只露目前模式與展開鈕 -->
-        <div class="bg-white rounded-[28px] border border-slate-300 shadow-sm p-5">
-            <div class="flex items-center justify-between gap-3">
-                <div class="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span class="text-2xl font-extrabold text-slate-900">轉檔工具</span>
-                    <span id="current-mode-label" class="mode-row-label text-lg sm:text-xl font-medium text-slate-600">PDF 轉 Word</span>
-                </div>
-                <button id="mode-toggle-btn" type="button" aria-expanded="false" aria-controls="mode-panel" onclick="toggleModePanel()" class="flex-shrink-0 px-2 py-2 text-blue-700 text-lg font-extrabold active:scale-[0.98] transition-all whitespace-nowrap">
-                    <span id="mode-toggle-text">全部 12 項⌄</span>
-                </button>
-            </div>
-            <div id="mode-panel" class="hidden mt-3">
-        <div class="bg-slate-200/70 p-1.5 rounded-2xl grid grid-cols-3 gap-1.5 shadow-inner">
-            <button onclick="switchTab('pdf2word')" id="tab-pdf2word" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 bg-white text-brand-600 shadow-sm">
-                <i class="fa-solid fa-file-word text-base text-blue-600"></i>
-                <span>PDF 轉 Word</span>
-            </button>
-            <button onclick="switchTab('xlsx2xls')" id="tab-xlsx2xls" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-excel text-base text-emerald-600"></i>
-                <span>XLSX 轉 XLS</span>
-            </button>
-            <button onclick="switchTab('xls2xlsx')" id="tab-xls2xlsx" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-table text-base text-teal-600"></i>
-                <span>XLS 轉 XLSX</span>
-            </button>
-            <button onclick="switchTab('html2pdf')" id="tab-html2pdf" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-pdf text-base text-rose-600"></i>
-                <span>HTML 轉 PDF</span>
-            </button>
-            <button onclick="switchTab('html2xlsx')" id="tab-html2xlsx" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-excel text-base text-green-600"></i>
-                <span>HTML 轉 XLSX</span>
-            </button>
-            <button onclick="switchTab('html2csv')" id="tab-html2csv" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-csv text-base text-lime-600"></i>
-                <span>HTML 轉 CSV</span>
-            </button>
-            <button onclick="switchTab('xml2csv')" id="tab-xml2csv" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-csv text-base text-fuchsia-600"></i>
-                <span>XML 轉 CSV</span>
-            </button>
-            <button onclick="switchTab('xml2xlsx')" id="tab-xml2xlsx" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-excel text-base text-violet-600"></i>
-                <span>XML 轉 XLSX</span>
-            </button>
-            <button onclick="switchTab('xlsx2xml')" id="tab-xlsx2xml" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-code text-base text-purple-600"></i>
-                <span>XLSX 轉 XML</span>
-            </button>
-            <button onclick="switchTab('xlsx2csv')" id="tab-xlsx2csv" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-table-list text-base text-cyan-600"></i>
-                <span>XLSX 轉 CSV</span>
-            </button>
-            <button onclick="switchTab('pptx2word')" id="tab-pptx2word" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-powerpoint text-base text-orange-600"></i>
-                <span>PPTX 轉 Word</span>
-            </button>
-            <button onclick="switchTab('pptx2csv')" id="tab-pptx2csv" class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-600 hover:text-slate-900">
-                <i class="fa-solid fa-file-csv text-base text-amber-600"></i>
-                <span>PPTX 轉 CSV</span>
-            </button>
-        </div>
-            </div>
-        </div>
-
-        <!-- 工具操作卡片 -->
-        <div class="bg-white rounded-[32px] shadow-sm border border-slate-200 p-5 sm:p-8 transition-all">
-            
-            <!-- 返回上一步導覽列 -->
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                <button id="back-step-btn" onclick="goBackStep()" disabled class="inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-full text-sm sm:text-base font-bold transition-all bg-slate-100 text-slate-400 cursor-not-allowed">
-                    <i class="fa-solid fa-arrow-left"></i>
-                    <span id="back-step-label">返回上一步</span>
-                </button>
-                <span id="step-indicator" class="text-sm font-medium text-slate-400 whitespace-nowrap">步驟 1 / 2・選擇檔案</span>
-            </div>
-
-            <!-- 當前工具標題與說明 -->
-            <div class="text-center mb-6">
-                <div id="tool-badge" class="inline-flex items-center px-4 py-1.5 rounded-full text-sm sm:text-base font-bold bg-blue-50 text-blue-700 mb-3">
-                    可編輯版面預設・掃描檔自動 OCR 辨識成文字
-                </div>
-                <h2 id="tool-title" class="text-[26px] sm:text-4xl font-extrabold leading-tight text-slate-900">PDF 轉換為 Word (.docx)</h2>
-                <p id="tool-desc" class="text-[15px] sm:text-lg leading-relaxed text-slate-500 mt-3">預設可編輯版面：文字型 PDF 依位置還原標題、段落與表格；掃描檔沒有文字層，會自動 OCR 辨識成可編輯文字（首次需下載辨識模型，檔案仍只在本機處理）。</p>
-            </div>
-
-            <!-- 輸出方式（只有真的有效果的模式才顯示） -->
-            <div id="output-options" class="mb-5 rounded-[24px] border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-                <label id="output-options-label" for="output-options-select" class="block text-lg font-extrabold text-slate-800 mb-3">Word 輸出方式</label>
-                <select id="output-options-select" class="w-full min-h-[56px] rounded-2xl border border-slate-300 bg-white px-4 text-base sm:text-lg font-medium text-slate-800"></select>
-            </div>
-
-            <!-- 檔案上傳拖曳區 (針對手機觸控優化) -->
-            <div id="drop-zone" class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 bg-white hover:bg-brand-50/30 rounded-[28px] px-5 py-12 text-center cursor-pointer transition-all duration-200 group overflow-hidden">
-                <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" accept=".pdf">
-                
-                <div class="space-y-3 pointer-events-none relative z-10">
-                    <div id="upload-icon-bg" class="w-24 h-24 mx-auto rounded-[28px] bg-blue-100 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                        <i id="upload-icon" class="fa-solid fa-cloud-arrow-up text-5xl"></i>
-                    </div>
-                    <div>
-                        <p class="text-xl sm:text-2xl font-extrabold text-slate-700">點擊選擇檔案，或將檔案拖曳至此</p>
-                        <p id="file-hint" class="text-base text-slate-400 mt-2">請選擇副檔名為 .pdf 的文件</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 已選擇檔案與轉換進度區 (預設隱藏) -->
-            <div id="process-area" class="hidden mt-6 space-y-5">
-                <!-- 檔案資訊卡 -->
-                <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div class="flex items-center space-x-3 overflow-hidden">
-                        <div id="selected-file-icon" class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex-shrink-0 flex items-center justify-center">
-                            <i class="fa-solid fa-file-pdf text-lg"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <p id="selected-file-name" class="text-sm font-bold text-slate-800 truncate">document.pdf</p>
-                            <p id="selected-file-size" class="text-xs text-slate-500">1.2 MB</p>
-                        </div>
-                    </div>
-                    <button onclick="resetTool()" class="p-2 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-rose-50 transition-colors" title="移除檔案">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </div>
-
-                <!-- 進度條 -->
-                <div id="progress-container" class="space-y-2">
-                    <div class="flex justify-between text-xs font-semibold">
-                        <span id="status-text" class="text-brand-600">正在準備轉換...</span>
-                        <span id="progress-percent" class="text-slate-600">0%</span>
-                    </div>
-                    <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
-                        <div id="progress-bar" class="bg-brand-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
-                    </div>
-                </div>
-
-                <!-- 轉換結果與下載按鈕 (完成後顯示) -->
-                <div id="result-area" class="hidden pt-2 space-y-3">
-                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start space-x-3">
-                        <i class="fa-solid fa-circle-check text-emerald-500 text-xl mt-0.5"></i>
-                        <div>
-                            <h4 class="text-sm font-bold text-emerald-900">轉換成功！檔案已準備就緒</h4>
-                            <p id="result-detail" class="text-xs text-emerald-700 mt-0.5">您的新檔案已生成，點擊下方按鈕即可儲存至手機。</p>
-                        </div>
-                    </div>
-
-                    <button id="download-btn" class="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center space-x-2">
-                        <i class="fa-solid fa-download"></i>
-                        <span id="download-btn-text">下載轉換後的檔案</span>
-                    </button>
-
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button id="preview-toggle-btn" type="button" aria-expanded="false" class="py-3 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2">
-                            <i class="fa-solid fa-eye"></i><span id="preview-toggle-text">預覽</span>
-                        </button>
-                        <button id="print-btn" type="button" class="py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center space-x-2">
-                            <i class="fa-solid fa-print"></i><span>列印</span>
-                        </button>
-                    </div>
-
-                    <details id="preview-details" class="hidden rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                        <summary class="px-4 py-3 text-sm font-bold text-slate-700 cursor-pointer select-none">轉換結果預覽（點此收合／展開）</summary>
-                        <div id="preview-content" class="px-4 pb-4"></div>
-                    </details>
-
-                    <button onclick="goBackStep()" class="w-full py-3 px-6 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-700 font-bold text-sm transition-all flex items-center justify-center space-x-2">
-                        <i class="fa-solid fa-rotate-left"></i>
-                        <span>返回上一步（重新選擇或切換功能）</span>
-                    </button>
-
-                    <!-- 針對超長 HTML 網頁的原生系統列印備援按鈕 -->
-                    <button id="native-print-btn" class="hidden w-full py-3 px-6 rounded-2xl bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center space-x-2">
-                        <i class="fa-solid fa-print"></i>
-                        <span>若需要「向量文字版」或自訂邊界，點此開啟列印視窗</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- 自訂訊息提示框 (取代 alert) -->
-            <div id="toast-box" class="hidden mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center space-x-2.5">
-                <i class="fa-solid fa-circle-exclamation text-rose-500 text-lg"></i>
-                <span id="toast-message">發生錯誤，請重試。</span>
-            </div>
-
-        </div>
-
-        <!-- 手機使用小撇步與注意事項 -->
-        <details class="bg-white rounded-[28px] p-5 sm:p-6 border border-slate-200 shadow-sm">
-            <summary class="font-extrabold text-slate-800 text-base cursor-pointer select-none">
-                <i class="fa-solid fa-lightbulb text-amber-500 mr-2"></i>使用說明與常見問題（點此展開）
-            </summary>
-            <div class="space-y-4 mt-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
-                <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
-                    <p class="font-bold text-slate-800">1. 為什麼完全免費且安全？</p>
-                    <p class="leading-relaxed">本工具採用最新瀏覽器本機運算技術，您的檔案<b>不會經過任何網路傳輸或儲存於雲端</b>，完全在您的手機內直接完成轉檔。</p>
-                </div>
-                <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
-                    <p class="font-bold text-slate-800">2. 掃描或拍照 PDF 也能轉 Word 嗎？</p>
-                    <p class="leading-relaxed"><b>可以！</b>新版已內建智能雙引擎：文字型 PDF 會提取可編輯段落；純掃描圖片 PDF 會自動 OCR 辨識（繁體中文＋英文）成可編輯文字段落；OCR 失敗才退回圖片頁並明說。首次 OCR 需連網下載辨識模型，檔案本身不外傳。</p>
-                </div>
-                <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
-                    <p class="font-bold text-slate-800">3. 系統匯出的 HTML 報表也能轉嗎？</p>
-                    <p class="leading-relaxed"><b>可以！</b>自動淨化無法連線的內網資源與破圖，並自動將勾選框轉為清晰符號、補齊表格框線，快速匯出整潔的 PDF 報表。</p>
-                </div>
-                <div class="p-3.5 rounded-2xl bg-slate-50 space-y-1">
-                    <p class="font-bold text-slate-800">4. 手機下載的檔案存在哪裡？</p>
-                    <p class="leading-relaxed">iPhone 請打開內建的「檔案」App →「下載項目」；Android 手機請打開「Files」或「下載管理員」即可找到。</p>
-                </div>
-            </div>
-            </div>
-        </details>
-
-    </main>
-
-    <!-- 頁尾 -->
-    <footer class="text-center py-6 text-xs text-slate-400">
-        <p>純前端本機運算工具 · 支援 iOS Safari / Android Chrome / 電腦瀏覽器</p>
-    </footer>
-
-    <!-- JavaScript 核心邏輯 -->
-    <script>
-        // 設定 PDF.js Worker
-        if (typeof pdfjsLib !== 'undefined') {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-
-        let currentMode = 'pdf2word';
-        let convertedBlob = null;
-        let outputFileName = '';
-        let cleanedHtmlForPrint = '';
-        let previewPrintHtml = '';      // 可列印的乾淨內容（表格/文字/圖片）
-        let previewObjectUrl = null;    // PDF 預覽 blob URL
-        let previewReady = false;
-        let modeHistory = []; // 記錄功能切換歷史，支援返回上一個功能
-
-        // 取得常用 DOM 元素參照
-        const fileInput = document.getElementById('file-input');
-        const dropZone = document.getElementById('drop-zone');
-        const processArea = document.getElementById('process-area');
-        const resultArea = document.getElementById('result-area');
-        const progressBar = document.getElementById('progress-bar');
-        const progressPercent = document.getElementById('progress-percent');
-        const statusText = document.getElementById('status-text');
-        const toastBox = document.getElementById('toast-box');
-        const toastMessage = document.getElementById('toast-message');
-        const downloadBtn = document.getElementById('download-btn');
-        const nativePrintBtn = document.getElementById('native-print-btn');
-        const printBtn = document.getElementById('print-btn');
-        const previewDetails = document.getElementById('preview-details');
-        const previewContent = document.getElementById('preview-content');
-        const previewToggleBtn = document.getElementById('preview-toggle-btn');
-
-        // 模式配置資料
-        const modeConfigs = {
-            pdf2word: {
-                badge: '預設可編輯版面，表格與標題一起保留',
-                badgeColor: 'bg-blue-50 text-blue-600',
-                title: 'PDF 轉換為 Word (.docx)',
-                desc: '預設可編輯版面：文字型依位置還原標題、段落與表格；掃描檔自動 OCR 成可編輯文字，轉完可直接改字。',
-                accept: '.pdf,application/pdf',
-                hint: '請選擇副檔名為 .pdf 的文件',
-                iconClass: 'fa-solid fa-file-pdf',
-                iconBg: 'bg-blue-100 text-blue-600'
-            },
-            xlsx2xls: {
-                badge: '真 .xls 格式（BIFF），可匯入政府系統',
-                badgeColor: 'bg-emerald-50 text-emerald-600',
-                title: 'XLSX 轉換為 XLS (Excel 97-2003)',
-                desc: '產出真 .xls 格式（不是改副檔名），可匯入政府系統；保留工作表、標題列、日期與數字格式，公式會轉成計算值',
-                accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                hint: '請選擇副檔名為 .xlsx 的試算表',
-                iconClass: 'fa-solid fa-file-excel',
-                iconBg: 'bg-emerald-100 text-emerald-600'
-            },
-            xls2xlsx: {
-                badge: '舊版 Excel 升級為現代標準格式',
-                badgeColor: 'bg-teal-50 text-teal-600',
-                title: 'XLS 轉換為 XLSX (現代 Excel)',
-                desc: '將舊版 .xls 試算表無損升級為標準 .xlsx 格式，方便手機預覽與編輯',
-                accept: '.xls,application/vnd.ms-excel',
-                hint: '請選擇副檔名為 .xls 的舊版試算表',
-                iconClass: 'fa-solid fa-table',
-                iconBg: 'bg-teal-100 text-teal-600'
-            },
-            html2pdf: {
-                badge: '版面原樣轉 PDF，表格框線底色全保留',
-                badgeColor: 'bg-rose-50 text-rose-600',
-                title: 'HTML 轉換為 PDF (.pdf)',
-                desc: '照原網頁版面渲染：表格框線、底色、圖片、字體大小與對齊原樣保留，不是抽文字重排；產出標準 A4 PDF，可匯入政府系統',
-                accept: '.html,.htm,text/html',
-                hint: '請選擇副檔名為 .html 或 .htm 的網頁檔案',
-                iconClass: 'fa-solid fa-file-code',
-                iconBg: 'bg-rose-100 text-rose-600'
-            },
-            html2xlsx: {
-                badge: '自動提取網頁與系統表格匯出為 Excel',
-                badgeColor: 'bg-green-50 text-green-600',
-                title: 'HTML 轉換為 Excel (.xlsx)',
-                desc: '自動解析網頁中的所有表格並保留勾選符號，轉成可自由編輯的 .xlsx 活頁簿',
-                accept: '.html,.htm,text/html',
-                hint: '請選擇副檔名為 .html 或 .htm 的網頁檔案',
-                iconClass: 'fa-solid fa-file-excel',
-                iconBg: 'bg-green-100 text-green-600'
-            },
-            html2csv: {
-                badge: '網頁與系統報表一鍵轉為通用 CSV',
-                badgeColor: 'bg-lime-50 text-lime-700',
-                title: 'HTML 轉換為 CSV (.csv)',
-                desc: '自動提取 HTML 內的所有表格與勾選符號，生成 UTF-8 防亂碼 CSV 檔案',
-                accept: '.html,.htm,text/html',
-                hint: '請選擇副檔名為 .html 或 .htm 的網頁檔案',
-                iconClass: 'fa-solid fa-file-csv',
-                iconBg: 'bg-lime-100 text-lime-700'
-            },
-            xml2csv: {
-                badge: '結構化 XML 試算表還原為 CSV 表格',
-                badgeColor: 'bg-fuchsia-50 text-fuchsia-600',
-                title: 'XML 轉換為 CSV (.csv)',
-                desc: '解析系統匯出的 XML 工作表與欄位資料，轉為相容 Excel 的 UTF-8 CSV 表格',
-                accept: '.xml,text/xml,application/xml',
-                hint: '請選擇副檔名為 .xml 的檔案',
-                iconClass: 'fa-solid fa-file-csv',
-                iconBg: 'bg-fuchsia-100 text-fuchsia-600'
-            },
-            xml2xlsx: {
-                badge: '多工作表 XML 完整還原為 Excel 活頁簿',
-                badgeColor: 'bg-violet-50 text-violet-600',
-                title: 'XML 轉換為 Excel (.xlsx)',
-                desc: '保留 XML 內的所有月份/分頁工作表結構，無損還原為標準 .xlsx 檔案',
-                accept: '.xml,text/xml,application/xml',
-                hint: '請選擇副檔名為 .xml 的檔案',
-                iconClass: 'fa-solid fa-file-excel',
-                iconBg: 'bg-violet-100 text-violet-600'
-            },
-            xlsx2xml: {
-                badge: '試算表資料結構化序列化為 XML',
-                badgeColor: 'bg-purple-50 text-purple-600',
-                title: 'XLSX 轉換為 XML (.xml)',
-                desc: '將 Excel 工作表與欄位名稱自動轉換為標準階層式 XML 資料結構',
-                accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                hint: '請選擇副檔名為 .xlsx 的試算表',
-                iconClass: 'fa-solid fa-file-code',
-                iconBg: 'bg-purple-100 text-purple-600'
-            },
-            xlsx2csv: {
-                badge: '通用純文字逗號分隔格式匯出',
-                badgeColor: 'bg-cyan-50 text-cyan-600',
-                title: 'XLSX 轉換為 CSV (.csv)',
-                desc: '內建 UTF-8 BOM 編碼防護，確保在 Excel 開啟中文完全不亂碼',
-                accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                hint: '請選擇副檔名為 .xlsx 的試算表',
-                iconClass: 'fa-solid fa-table-list',
-                iconBg: 'bg-cyan-100 text-cyan-600'
-            },
-            pptx2word: {
-                badge: '簡報投影片文字自動提取排版',
-                badgeColor: 'bg-orange-50 text-orange-600',
-                title: 'PPTX 轉換為 Word (.docx)',
-                desc: '自動解析每張投影片內的標題與內文段落，依序整理成可編輯 Word 講稿',
-                accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                hint: '請選擇副檔名為 .pptx 的簡報檔案',
-                iconClass: 'fa-solid fa-file-powerpoint',
-                iconBg: 'bg-orange-100 text-orange-600'
-            },
-            pptx2csv: {
-                badge: '投影片文字結構化匯出為表格',
-                badgeColor: 'bg-amber-50 text-amber-600',
-                title: 'PPTX 轉換為 CSV (.csv)',
-                desc: '依投影片頁碼與段落序號整理成表格，方便匯入資料庫或批量校對',
-                accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation',
-                hint: '請選擇副檔名為 .pptx 的簡報檔案',
-                iconClass: 'fa-solid fa-file-csv',
-                iconBg: 'bg-amber-100 text-amber-600'
-            }
-        };
-
-        // 更新「返回上一步」按鈕狀態與步驟指示器
-        function updateBackButtonState() {
-            const backBtn = document.getElementById('back-step-btn');
-            const backLabel = document.getElementById('back-step-label');
-            const stepIndicator = document.getElementById('step-indicator');
-            const isFileSelected = !processArea.classList.contains('hidden');
-
-            if (isFileSelected) {
-                stepIndicator.textContent = '步驟 2 / 2・轉換與下載';
-                backBtn.disabled = false;
-                backBtn.className = 'inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-brand-50 text-brand-700 hover:bg-brand-100 active:scale-95 shadow-sm';
-                backLabel.textContent = '返回上一步（重選檔案）';
-            } else if (modeHistory.length > 0) {
-                stepIndicator.textContent = '步驟 1 / 2・選擇檔案';
-                const prevMode = modeHistory[modeHistory.length - 1];
-                const prevShortTitle = modeConfigs[prevMode] ? modeConfigs[prevMode].title.split(' (')[0] : '上一功能';
-                backBtn.disabled = false;
-                backBtn.className = 'inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95';
-                backLabel.textContent = `返回上一步（${prevShortTitle}）`;
-            } else {
-                stepIndicator.textContent = '步驟 1 / 2・選擇檔案';
-                backBtn.disabled = true;
-                backBtn.className = 'inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-slate-100 text-slate-400 cursor-not-allowed';
-                backLabel.textContent = '返回上一步';
-            }
-        }
-
-        // 執行返回上一步動作：若已選檔則退回選檔畫面；若在選檔畫面則退回上一個切換的功能頁籤
-        function goBackStep() {
-            const isFileSelected = !processArea.classList.contains('hidden');
-            if (isFileSelected) {
-                resetTool();
-                return;
-            }
-            if (modeHistory.length > 0) {
-                const prevMode = modeHistory.pop();
-                switchTab(prevMode, true);
-            }
-        }
-
-        const modeLabels = { pdf2word:'PDF 轉 Word', xlsx2xls:'XLSX 轉 XLS', xls2xlsx:'XLS 轉 XLSX', html2pdf:'HTML 轉 PDF', html2xlsx:'HTML 轉 XLSX', html2csv:'HTML 轉 CSV', xml2csv:'XML 轉 CSV', xml2xlsx:'XML 轉 XLSX', xlsx2xml:'XLSX 轉 XML', xlsx2csv:'XLSX 轉 CSV', pptx2word:'PPTX 轉 Word', pptx2csv:'PPTX 轉 CSV' };
-        const outputOptionConfigs = {
-            pdf2word: { label:'Word 輸出方式', options:[['editable','可編輯版面（推薦）'],['preserve','保留原版面（圖片）'],['text','純文字提取']] },
-            html2pdf: { label:'PDF 輸出方式', options:[['portrait','直式 A4'],['landscape','橫式 A4']] },
-            xlsx2csv: { label:'CSV 輸出方式', options:[[',','逗號分隔（標準 CSV）'],[';','分號分隔'],['\t','Tab 分隔']] },
-            pptx2word: { label:'Word 輸出方式', options:[['page','每張投影片一頁'],['continuous','連續段落（不分頁）']] }
-        };
-        function updateOutputOptions(mode) {
-            const box = document.getElementById('output-options');
-            const select = document.getElementById('output-options-select');
-            const cfg = outputOptionConfigs[mode];
-            if (!cfg) { box.classList.add('hidden'); select.innerHTML=''; return; }
-            document.getElementById('output-options-label').textContent = cfg.label;
-            select.innerHTML = cfg.options.map(([v,t],i) => `<option value="${v}"${i===0?' selected':''}>${t}</option>`).join('');
-            select.value = cfg.options[0][0];
-            box.classList.remove('hidden');
-        }
-        function getOutputOption() {
-            const select = document.getElementById('output-options-select');
-            const v = select ? select.value : '';
-            if (!v && currentMode === 'pdf2word') return 'editable';
-            return v;
-        }
-        function toggleModePanel(force) {
-            const panel = document.getElementById('mode-panel');
-            const btn = document.getElementById('mode-toggle-btn');
-            const show = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
-            panel.classList.toggle('hidden', !show);
-            btn.setAttribute('aria-expanded', String(show));
-            document.getElementById('mode-toggle-text').textContent = show ? '收起⌃' : '全部 12 項⌄';
-        }
-        // 切換功能頁籤
-        function switchTab(mode, isGoingBack = false) {
-            if (!isGoingBack && mode !== currentMode) {
-                modeHistory.push(currentMode);
-                if (modeHistory.length > 15) modeHistory.shift();
-            }
-            currentMode = mode;
-            const cfg = modeConfigs[mode];
-
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.remove('bg-white', 'text-brand-600', 'shadow-sm');
-                btn.classList.add('text-slate-600');
-            });
-            const activeTab = document.getElementById(`tab-${mode}`);
-            activeTab.classList.remove('text-slate-600');
-            activeTab.classList.add('bg-white', 'text-brand-600', 'shadow-sm');
-
-            const badgeEl = document.getElementById('tool-badge');
-            badgeEl.className = `inline-flex items-center px-4 py-1.5 rounded-full text-sm sm:text-base font-bold mb-3 ${cfg.badgeColor}`;
-            badgeEl.textContent = cfg.badge;
-
-            document.getElementById('tool-title').textContent = cfg.title;
-            document.getElementById('tool-desc').textContent = cfg.desc;
-            document.getElementById('file-hint').textContent = cfg.hint;
-
-            const iconBg = document.getElementById('upload-icon-bg');
-            iconBg.className = `w-24 h-24 mx-auto rounded-[28px] flex items-center justify-center group-hover:scale-105 transition-transform duration-200 ${cfg.iconBg}`;
-            document.getElementById('upload-icon').className = `${cfg.iconClass} text-5xl`;
-
-            fileInput.setAttribute('accept', cfg.accept);
-            document.getElementById('current-mode-label').textContent = modeLabels[mode] || mode;
-            updateOutputOptions(mode);
-            toggleModePanel(false); // 選完自動收起
-            resetTool();
-        }
-
-        function showToast(msg) {
-            toastMessage.textContent = msg;
-            toastBox.classList.remove('hidden');
-        }
-
-        function hideToast() {
-            toastBox.classList.add('hidden');
-        }
-
-        function clearPreview() {
-            previewReady = false;
-            previewPrintHtml = '';
-            if (previewObjectUrl) { URL.revokeObjectURL(previewObjectUrl); previewObjectUrl = null; }
-            previewContent.innerHTML = '';
-            previewDetails.classList.add('hidden');
-            previewDetails.open = false;
-            previewToggleBtn.setAttribute('aria-expanded', 'false');
-            document.getElementById('preview-toggle-text').textContent = '預覽';
-        }
-        function resetTool() {
-            hideToast();
-            convertedBlob = null;
-            outputFileName = '';
-            fileInput.value = '';
-            dropZone.classList.remove('hidden');
-            processArea.classList.add('hidden');
-            resultArea.classList.add('hidden');
-            nativePrintBtn.classList.add('hidden');
-            clearPreview();
-            cleanedHtmlForPrint = '';
-            updateProgress(0, '準備就緒');
-            updateBackButtonState();
-        }
-
-        function updateProgress(percent, text) {
-            progressBar.style.width = `${percent}%`;
-            progressPercent.textContent = `${percent}%`;
-            if (text) statusText.textContent = text;
-        }
-
-        function formatBytes(bytes) {
-            if (bytes === 0) return '0 Bytes';
-            const k = 1024;
-            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-        }
-
-        updateOutputOptions(currentMode);
-
-        // 監聽檔案選擇事件
-        fileInput.addEventListener('change', (e) => {
-            if (e.target.files && e.target.files.length > 0) {
-                handleFileSelection(e.target.files[0]);
-            }
-        });
-
-        dropZone.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            dropZone.classList.add('border-brand-500', 'bg-brand-50/50');
-        });
-        dropZone.addEventListener('dragleave', () => {
-            dropZone.classList.remove('border-brand-500', 'bg-brand-50/50');
-        });
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('border-brand-500', 'bg-brand-50/50');
-            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                handleFileSelection(e.dataTransfer.files[0]);
-            }
-        });
-
-        async function handleFileSelection(file) {
-            hideToast();
-            const fileName = file.name;
-            const lowerName = fileName.toLowerCase();
-
-            if (currentMode === 'pdf2word' && !lowerName.endsWith('.pdf')) {
-                showToast('檔案格式錯誤！請選擇 .pdf 檔案。');
-                return;
-            }
-            if ((currentMode === 'xlsx2xls' || currentMode === 'xlsx2xml' || currentMode === 'xlsx2csv') && !lowerName.endsWith('.xlsx')) {
-                showToast('檔案格式錯誤！請選擇 .xlsx 檔案。');
-                return;
-            }
-            if (currentMode === 'xls2xlsx' && !lowerName.endsWith('.xls')) {
-                showToast('檔案格式錯誤！請選擇舊版 .xls 檔案。');
-                return;
-            }
-            if (currentMode === 'html2pdf' && !lowerName.endsWith('.html') && !lowerName.endsWith('.htm')) {
-                showToast('檔案格式錯誤！請選擇 .html 或 .htm 網頁檔案。');
-                return;
-            }
-            if (currentMode === 'html2xlsx' && !lowerName.endsWith('.html') && !lowerName.endsWith('.htm')) {
-                showToast('檔案格式錯誤！請選擇 .html 或 .htm 網頁檔案。');
-                return;
-            }
-            if (currentMode === 'html2csv' && !lowerName.endsWith('.html') && !lowerName.endsWith('.htm')) {
-                showToast('檔案格式錯誤！請選擇 .html 或 .htm 網頁檔案。');
-                return;
-            }
-            if ((currentMode === 'xml2csv' || currentMode === 'xml2xlsx') && !lowerName.endsWith('.xml')) {
-                showToast('檔案格式錯誤！請選擇 .xml 檔案。');
-                return;
-            }
-            if ((currentMode === 'pptx2word' || currentMode === 'pptx2csv') && !lowerName.endsWith('.pptx')) {
-                showToast('檔案格式錯誤！請選擇 .pptx 簡報檔案。');
-                return;
-            }
-
-            const baseName = fileName.replace(/\.[^/.]+$/, "");
-            const extMap = {
-                pdf2word: '.docx',
-                xlsx2xls: '.xls',
-                xls2xlsx: '.xlsx',
-                html2pdf: '.pdf',
-                html2xlsx: '.xlsx',
-                html2csv: '.csv',
-                xml2csv: '.csv',
-                xml2xlsx: '.xlsx',
-                pptx2word: '.docx',
-                pptx2csv: '.csv',
-                xlsx2xml: '.xml',
-                xlsx2csv: '.csv'
-            };
-            outputFileName = baseName + extMap[currentMode];
-
-            const cfg = modeConfigs[currentMode];
-            document.getElementById('selected-file-icon').className = `w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center ${cfg.iconBg}`;
-            document.getElementById('selected-file-icon').innerHTML = `<i class="${cfg.iconClass} text-lg"></i>`;
-            document.getElementById('selected-file-name').textContent = fileName;
-            document.getElementById('selected-file-size').textContent = formatBytes(file.size);
-
-            dropZone.classList.add('hidden');
-            processArea.classList.remove('hidden');
-            resultArea.classList.add('hidden');
-            nativePrintBtn.classList.add('hidden');
-            clearPreview();
-            updateBackButtonState();
-            updateProgress(5, '正在初始化引擎...');
-
-            await new Promise(r => setTimeout(r, 60));
-
-            try {
-                if (currentMode === 'pdf2word') {
-                    await convertPdfToWord(file);
-                } else if (currentMode === 'xlsx2xls') {
-                    await convertExcel(file, 'xls');
-                } else if (currentMode === 'xls2xlsx') {
-                    await convertExcel(file, 'xlsx');
-                } else if (currentMode === 'html2pdf') {
-                    await convertHtmlToPdf(file);
-                } else if (currentMode === 'html2xlsx') {
-                    await convertHtmlToXlsx(file);
-                } else if (currentMode === 'html2csv') {
-                    await convertHtmlToCsv(file);
-                } else if (currentMode === 'xml2csv') {
-                    await convertXmlToSpreadsheet(file, 'csv');
-                } else if (currentMode === 'xml2xlsx') {
-                    await convertXmlToSpreadsheet(file, 'xlsx');
-                } else if (currentMode === 'pptx2word') {
-                    await convertPptxToWord(file);
-                } else if (currentMode === 'pptx2csv') {
-                    await convertPptxToCsv(file);
-                } else if (currentMode === 'xlsx2xml') {
-                    await convertXlsxToXml(file);
-                } else if (currentMode === 'xlsx2csv') {
-                    await convertXlsxToCsv(file);
-                }
-            } catch (err) {
-                console.error(err);
-                showToast(`轉換失敗：${err.message || '檔案可能已損毀或加密'}`);
-                updateProgress(0, '轉換中止');
-            }
-        }
-
-        // ==========================================
-        // 核心演算法 1: PDF 轉 Word (.docx)
-        // ==========================================
-
-        // PDF 可編輯版面：依座標分行分欄、偵測表格、保留字級
-        // __EDITABLE_PDF_START__
-        function pdfItemsToDocxChildren(items, pageWidth, D, pageHeight) {
-            const { Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, BorderStyle, WidthType } = D;
-            const norm = items.filter(i => i.str && i.str.trim()).map(i => ({
-                str: i.str, x: i.transform[4], y: i.transform[5],
-                w: i.width || 0,
-                size: Math.max(8, Math.round(Math.hypot(i.transform[0], i.transform[1]) || i.height || 12)),
-                bold: /bold/i.test(i.fontName || '')
-            })).sort((a, b) => b.y - a.y || a.x - b.x);
-            if (!norm.length) return [];
-            const sizes = norm.map(i => i.size).sort((a, b) => a - b);
-            const median = sizes[Math.floor(sizes.length / 2)] || 12;
-            const bodyPt = median >= 10 && median <= 14 ? 12 : Math.min(14, Math.max(10, median));
-            const minX = Math.min(...norm.map(i => i.x));
-            const maxEnd = Math.max(...norm.map(i => i.x + i.w));
-            const lines = [];
-            norm.forEach(it => {
-                const line = lines.find(l => Math.abs(l.y - it.y) <= Math.max(2, it.size * 0.4));
-                if (line) line.items.push(it); else lines.push({ y: it.y, items: [it] });
-            });
-            lines.sort((a, b) => b.y - a.y);
-            lines.forEach(l => {
-                l.items.sort((a, b) => a.x - b.x);
-                l.size = Math.max(...l.items.map(i => i.size));
-                l.x = l.items[0].x;
-                l.endX = Math.max(...l.items.map(i => i.x + i.w));
-                l.bold = l.items.some(i => i.bold);
-                l.segs = [];
-                l.items.forEach(it => {
-                    const last = l.segs[l.segs.length - 1];
-                    if (last && it.x - last.endX <= Math.max(14, it.size * 1.4)) {
-                        last.items.push(it); last.endX = Math.max(last.endX, it.x + it.w);
-                    } else l.segs.push({ x: it.x, endX: it.x + it.w, items: [it] });
-                });
-                l.leadingIndent = /^[\u3000\s]{2,}/.test(l.items[0].str);
-                l.text = l.segs.map(sg => sg.items.map(i => i.str).join('')).join('　').replace(/\s+/g, ' ').trim();
-            });
-            // 去除頁碼行（頁首/頁尾位置的純數字、第X頁、X/Y）
-            const H = pageHeight || 842;
-            const kept = lines.filter(l => {
-                const t = l.text.replace(/\s/g, '');
-                const isPageNum = /^[-–—]?\d{1,4}[-–—]?$/.test(t) || /^第\d+頁(共\d+頁)?$/.test(t) || /^\d+\/\d+$/.test(t);
-                const atEdge = l.y < 64 || l.y > H - 64;
-                return !(isPageNum && atEdge);
-            });
-            const segText = seg => seg.items.map(i => i.str).join('').replace(/\s+/g, ' ').trim();
-            const joinText = (a, b) => {
-                if (!a) return b; if (!b) return a;
-                const needSpace = /[A-Za-z0-9]$/.test(a) && /^[A-Za-z0-9]/.test(b);
-                return a + (needSpace ? ' ' : '') + b;
-            };
-            const isArticle = t => /^第[一二三四五六七八九十百千零\d]+條/.test(t);
-            const isChapter = t => /^第[一二三四五六七八九十百千零\d]+[章節編]/.test(t);
-            const isList = t => /^([（(][一二三四五六七八九十\d]+[）)]|[一二三四五六七八九十]+[、．.]|\d+[、．.)）])/.test(t);
-            const isTitleLine = l => l.size >= median * 1.25 || l.size >= 16;
-            const children = [];
-            const makeRun = (text, pt, bold) => new TextRun({ text, font: 'Microsoft JhengHei', size: Math.round(pt * 2), bold: !!bold });
-            let i = 0;
-            while (i < kept.length) {
-                const line = kept[i];
-                // 表格偵測：連續>=2行、每行>=2段、段起點對齊，且非條文/清單行
-                if (line.segs.length >= 2 && !isArticle(line.text) && !isList(line.text)) {
-                    const rows = [line]; let j = i + 1;
-                    while (j < kept.length && kept[j].segs.length >= 2 && !isArticle(kept[j].text) &&
-                           Math.abs(kept[j].segs.length - line.segs.length) <= 1 &&
-                           kept[j].segs.every((sg, k) => !line.segs[k] || Math.abs(sg.x - line.segs[k].x) <= 16)) {
-                        rows.push(kept[j]); j++;
-                    }
-                    if (rows.length >= 2) {
-                        const cols = Math.max(...rows.map(r => r.segs.length));
-                        const colX = [];
-                        for (let c = 0; c < cols; c++) {
-                            const xs = rows.map(r => r.segs[c] && r.segs[c].x).filter(v => v != null);
-                            colX.push(xs.length ? Math.min(...xs) : (colX[c - 1] || minX) + 80);
-                        }
-                        // 儲存格多行合併：後續單段行對齊某欄且行距小，併入最後一列該格
-                        const cellTexts = rows.map(r => Array.from({ length: cols }, (_, c) => r.segs[c] ? segText(r.segs[c]) : ''));
-                        while (j < kept.length && kept[j].segs.length === 1 && !isArticle(kept[j].text) && !isList(kept[j].text)) {
-                            const prevY = rows[rows.length - 1].y;
-                            const cIdx = colX.findIndex(cx => Math.abs(kept[j].x - cx) <= 16);
-                            if (cIdx < 0 || prevY - kept[j].y > kept[j].size * 2.2) break;
-                            cellTexts[cellTexts.length - 1][cIdx] = joinText(cellTexts[cellTexts.length - 1][cIdx], kept[j].text);
-                            rows.push(kept[j]); j++;
-                        }
-                        const totalW = 9360;
-                        const rawW = colX.map((cx, c) => Math.max(40, (colX[c + 1] || maxEnd) - cx));
-                        const sumW = rawW.reduce((a, b) => a + b, 0);
-                        const border = { style: BorderStyle.SINGLE, size: 4, color: '666666' };
-                        children.push(new Table({
-                            width: { size: totalW, type: WidthType.DXA },
-                            columnWidths: rawW.map(w => Math.round(totalW * w / sumW)),
-                            borders: { top: border, bottom: border, left: border, right: border, insideHorizontal: border, insideVertical: border },
-                            rows: cellTexts.map((cells, ri) => new TableRow({
-                                children: cells.map((txt, c) => new TableCell({
-                                    width: { size: Math.round(totalW * rawW[c] / sumW), type: WidthType.DXA },
-                                    children: [new Paragraph({
-                                        spacing: { line: 300, after: 40 },
-                                        children: txt ? [makeRun(txt, Math.min(bodyPt, 11), ri === 0)] : []
-                                    })]
-                                }))
-                            }))
-                        }));
-                        children.push(new Paragraph({ children: [], spacing: { after: 80 } }));
-                        i = j; continue;
-                    }
-                }
-                // 標題 / 章 / 條：獨立段
-                if (isTitleLine(line) || isChapter(line.text) || isArticle(line.text)) {
-                    const centered = isTitleLine(line) && Math.abs(line.x - (pageWidth - line.endX)) <= 48 && line.x > minX + 16;
-                    children.push(new Paragraph({
-                        alignment: centered ? AlignmentType.CENTER : AlignmentType.LEFT,
-                        spacing: { line: 360, before: isArticle(line.text) || isChapter(line.text) ? 240 : 120, after: 120 },
-                        children: [makeRun(line.text, isTitleLine(line) ? Math.min(22, Math.max(16, line.size)) : Math.max(bodyPt, 12), true)]
-                    }));
-                    i++; continue;
-                }
-                // 一般段落：合併同段多行
-                const paraLines = [line]; let j = i + 1;
-                while (j < kept.length) {
-                    const prev = paraLines[paraLines.length - 1], next = kept[j];
-                    if (isTitleLine(next) || isArticle(next.text) || isChapter(next.text) || isList(next.text)) break;
-                    if (next.segs.length >= 2 && paraLines.length >= 1 && kept[j + 1] && kept[j + 1].segs.length >= 2) break; // 表格開始
-                    const gap = prev.y - next.y;
-                    if (gap > prev.size * 2.1) break; // 段距大 = 新段
-                    if (Math.abs(next.size - line.size) > 2) break;
-                    const nextIndented = next.x > minX + bodyPt * 1.6;
-                    const prevFull = prev.endX > maxEnd - bodyPt * 2.5;
-                    const prevEnded = /[。；：！？]$/.test(prev.text);
-                    if (nextIndented && !isList(paraLines[0].text) && (prevEnded || !prevFull)) break; // 首行縮排 = 新段（清單續行除外）
-                    if (prevEnded && next.x > minX + bodyPt * 0.8 && gap > prev.size * 1.7) break;
-                    paraLines.push(next); j++;
-                }
-                const text = paraLines.reduce((acc, l) => joinText(acc, l.text), '');
-                const list = isList(line.text);
-                const noIndent = list || (!line.leadingIndent && line.x <= minX + 2 && /^(甲方|乙方)/.test(text)) || /^(甲方|乙方|立契約|中華民國|日期|簽章)/.test(text) || line.x > minX + bodyPt * 6;
-                children.push(new Paragraph({
-                    alignment: AlignmentType.JUSTIFY,
-                    indent: list ? { left: 480, hanging: 480 } : (line.leadingIndent ? { firstLine: 480 } : (noIndent ? { left: Math.min(1440, Math.max(0, Math.round((line.x - minX) * 20))) } : { firstLine: 480 })),
-                    spacing: { line: 360, after: 120 },
-                    children: [makeRun(text, bodyPt, line.bold && paraLines.length === 1)]
-                }));
-                i = j;
-            }
-            return children;
-        }
-        // __EDITABLE_PDF_END__
-
-        // 擷取頁面圖片（best effort，失敗不影響文字）
-        async function extractPageImages(page, D) {
-            const out = [];
-            try {
-                const ops = await page.getOperatorList();
-                const OPS = pdfjsLib.OPS;
-                const names = [];
-                ops.fnArray.forEach((fn, idx) => {
-                    if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject) names.push(ops.argsArray[idx][0]);
-                });
-                for (const name of [...new Set(names)].slice(0, 6)) {
-                    const img = await new Promise(res => {
-                        let done = false;
-                        const t = setTimeout(() => { if (!done) res(null); }, 1500);
-                        try { page.objs.get(name, v => { done = true; clearTimeout(t); res(v); }); }
-                        catch (e) { clearTimeout(t); res(null); }
-                    });
-                    if (!img || !img.width || !img.height || !img.data) continue;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = img.width; canvas.height = img.height;
-                    const ctx = canvas.getContext('2d');
-                    const imageData = ctx.createImageData(img.width, img.height);
-                    const kind = img.kind; // 1=gray 2=rgb 3=rgba
-                    for (let px = 0; px < img.width * img.height; px++) {
-                        if (kind === 3) imageData.data.set(img.data.subarray(px * 4, px * 4 + 4), px * 4);
-                        else if (kind === 2) { imageData.data.set(img.data.subarray(px * 3, px * 3 + 3), px * 4); imageData.data[px * 4 + 3] = 255; }
-                        else { const g = img.data[px]; imageData.data.set([g, g, g, 255], px * 4); }
-                    }
-                    ctx.putImageData(imageData, 0, 0);
-                    const b64 = canvas.toDataURL('image/png').split(',')[1];
-                    const bin = atob(b64); const bytes = new Uint8Array(bin.length);
-                    for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-                    const w = Math.min(560, img.width);
-                    out.push(new D.Paragraph({ children: [new D.ImageRun({ data: bytes, transformation: { width: w, height: Math.round(img.height * w / img.width) } })] }));
-                }
-            } catch (e) { /* 圖片擷取失敗不阻擋轉換 */ }
-            return out;
-        }
-
-
-        // ===== 掃描檔 OCR（Tesseract.js，繁中+英文；需要時才載入）=====
-        let ocrWorkerPromise = null;
-        function loadTesseract() {
-            if (typeof Tesseract !== 'undefined') return Promise.resolve();
-            return new Promise((resolve, reject) => {
-                const sc = document.createElement('script');
-                sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-                sc.onload = () => resolve();
-                sc.onerror = () => reject(new Error('OCR 模組載入失敗（可能沒網路）'));
-                document.head.appendChild(sc);
-            });
-        }
-        async function getOcrWorker(onLog) {
-            await loadTesseract();
-            if (!ocrWorkerPromise) {
-                ocrWorkerPromise = Tesseract.createWorker(['chi_tra', 'eng'], 1, { logger: m => { if (onLog) onLog(m); } })
-                    .catch(e => { ocrWorkerPromise = null; throw e; });
-            }
-            return ocrWorkerPromise;
-        }
-        // 回傳可編輯段落陣列；辨識不到文字回傳 null
-        async function ocrPageToParagraphs(page, D, pageNum, totalPages) {
-            const baseVp = page.getViewport({ scale: 1 });
-            const scale = Math.min(2.2, 2000 / baseVp.width);
-            const viewport = page.getViewport({ scale });
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
-            try {
-                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-                const worker = await getOcrWorker(m => {
-                    if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
-                        const pct = 10 + Math.round(((pageNum - 1 + m.progress) / totalPages) * 75);
-                        updateProgress(pct, `掃描檔 OCR 辨識中：第 ${pageNum} / ${totalPages} 頁（${Math.round(m.progress * 100)}%）`);
-                    } else if (m && /loading|initializing|downloading/i.test(m.status || '')) {
-                        updateProgress(12, '正在下載 OCR 辨識模型（首次較久，檔案仍在本機）...');
-                    }
-                });
-                const { data } = await worker.recognize(canvas);
-                const cleanOcr = t => t.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1').trim();
-                const lines = (data.lines && data.lines.length)
-                    ? data.lines.map(l => cleanOcr(l.text || '')).filter(Boolean)
-                    : (data.text || '').split(/\n+/).map(cleanOcr).filter(Boolean);
-                if (!lines.length) return null;
-                return lines.map(t => new D.Paragraph({
-                    children: [new D.TextRun({ text: t, font: 'Microsoft JhengHei', size: 22 })],
-                    spacing: { after: 80 }
-                }));
-            } finally {
-                canvas.width = 0; canvas.height = 0; // 釋放手機記憶體
-            }
-        }
-
-        async function convertPdfToWord(file) {
-            if (typeof pdfjsLib === 'undefined' || typeof window.docx === 'undefined') {
-                throw new Error('PDF 或 Word 轉換模組尚未載入完成，請重新整理頁面');
-            }
-            updateProgress(10, '正在讀取 PDF 檔案...');
-            const arrayBuffer = await file.arrayBuffer();
-            const loadingTask = pdfjsLib.getDocument({
-                data: arrayBuffer,
-                cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
-                cMapPacked: true
-            });
-            const pdf = await loadingTask.promise;
-            const totalPages = pdf.numPages;
-
-            const D = window.docx;
-            const { Document, Packer, Paragraph, TextRun, ImageRun, PageBreak } = D;
-            const docChildren = [];
-            let scannedPages = 0, textPages = 0, ocrPages = 0, imagePages = 0; const ocrErrors = [];
-            const renderImagePage = async (page) => {
-                const viewport = page.getViewport({ scale: 2.2 });
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width; canvas.height = viewport.height;
-                await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-                const b64 = canvas.toDataURL('image/png').split(',')[1];
-                const bin = atob(b64); const bytes = new Uint8Array(bin.length);
-                for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-                return new Paragraph({ children: [new ImageRun({ data: bytes, transformation: { width: 640, height: Math.round(viewport.height / viewport.width * 640) } })] });
-            };
-
-            for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-                const percent = 10 + Math.round((pageNum / totalPages) * 75);
-                updateProgress(percent, `正在處理第 ${pageNum} / ${totalPages} 頁...`);
-
-                const page = await pdf.getPage(pageNum);
-                const textContent = await page.getTextContent();
-                const items = textContent.items.filter(item => item.str && item.str.trim().length > 0);
-
-                const opt = getOutputOption();
-                if ((opt === 'editable' || opt === 'text') && items.length === 0) {
-                    // 掃描檔無文字層：OCR 成可編輯文字，失敗才退回圖片並明說
-                    scannedPages++;
-                    let paras = null;
-                    try { paras = await ocrPageToParagraphs(page, D, pageNum, totalPages); }
-                    catch (e) { ocrErrors.push(e.message || 'OCR 失敗'); }
-                    if (paras && paras.length) {
-                        ocrPages++;
-                        if (ocrPages === 1) docChildren.push(new Paragraph({ children: [new TextRun({ text: '（本頁為掃描檔，已 OCR 辨識為可編輯文字，請校對）', font: 'Microsoft JhengHei', size: 18, color: '888888' })] }));
-                        docChildren.push(...paras);
-                    } else {
-                        imagePages++;
-                        docChildren.push(new Paragraph({ children: [new TextRun({ text: '（掃描檔 OCR 辨識失敗，本頁保留原版面圖片，不能編輯）', font: 'Microsoft JhengHei', size: 20, color: '888888' })] }));
-                        docChildren.push(await renderImagePage(page));
-                    }
-                } else if (opt === 'editable' && items.length > 0) {
-                    textPages++;
-                    const vp = page.getViewport({ scale: 1 });
-                    docChildren.push(...pdfItemsToDocxChildren(items, vp.width, D, vp.height));
-                    docChildren.push(...await extractPageImages(page, D));
-                } else if (opt === 'text' && items.length > 0) {
-                    textPages++;
-                    let lastY = null;
-                    let lineText = '';
-                    items.forEach(item => {
-                        const y = Math.round(item.transform[5]);
-                        if (lastY !== null && Math.abs(y - lastY) > 6) {
-                            if (lineText.trim()) {
-                                docChildren.push(new Paragraph({
-                                    children: [new TextRun({ text: lineText.trim(), font: "Microsoft JhengHei", size: 22 })],
-                                    spacing: { after: 100 }
-                                }));
-                            }
-                            lineText = item.str;
-                        } else {
-                            lineText += (lineText ? ' ' : '') + item.str;
-                        }
-                        lastY = y;
-                    });
-                    if (lineText.trim()) {
-                        docChildren.push(new Paragraph({
-                            children: [new TextRun({ text: lineText.trim(), font: "Microsoft JhengHei", size: 22 })],
-                            spacing: { after: 100 }
-                        }));
-                    }
-                } else if (opt !== 'text') {
-                    imagePages++;
-                    docChildren.push(await renderImagePage(page));
-                }
-                if (page.cleanup) page.cleanup();
-
-                if (pageNum < totalPages) {
-                    docChildren.push(new Paragraph({ children: [new PageBreak()] }));
-                }
-            }
-
-            if (docChildren.length === 0) throw new Error(getOutputOption() === 'text' ? 'PDF 沒有可提取文字，請改用保留原版面' : 'PDF 沒有可轉換的頁面影像，未產出檔案');
-            updateProgress(90, '正在封裝 Word (.docx) 文件...');
-            const doc = new Document({
-                sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1440, bottom: 1440, left: 1273, right: 1273 } } }, children: docChildren }]
-            });
-
-            convertedBlob = await Packer.toBlob(doc);
-            updateProgress(100, '轉換完成！');
-            const kindParts = [];
-            if (textPages) kindParts.push(`${textPages} 頁文字型（可編輯）`);
-            if (ocrPages) kindParts.push(`${ocrPages} 頁掃描型已 OCR（可編輯，請校對）`);
-            if (imagePages) kindParts.push(`${imagePages} 頁圖片（不能編輯${getOutputOption() === 'preserve' ? '，你選的是保留原版面' : '，OCR 辨識失敗'}）`);
-            await showSuccessResult(`已成功轉換共 ${totalPages} 頁為 ${outputFileName}：` + kindParts.join('、') + (ocrErrors.length ? `（OCR 錯誤：${ocrErrors[0]}）` : ''));
-        }
-
-        // ==========================================
-        // 核心演算法 2: Excel 互轉 (.xlsx ⇄ .xls)
-        // ==========================================
-        async function convertExcel(file, targetFormat) {
-            if (typeof XLSX === 'undefined') {
-                throw new Error('Excel 轉換模組尚未載入完成，請重新整理頁面');
-            }
-            updateProgress(30, '正在讀取試算表工作簿...');
-            const arrayBuffer = await file.arrayBuffer();
-            const sig = new Uint8Array(arrayBuffer.slice(0, 4));
-            const isZip = sig[0] === 0x50 && sig[1] === 0x4B;
-            const isOle = sig[0] === 0xD0 && sig[1] === 0xCF;
-            if (targetFormat === 'xls' && !isZip) throw new Error('這個檔案內容不是真正的 .xlsx（簽章不符），無法轉換');
-            if (targetFormat === 'xlsx' && !isOle && !isZip) throw new Error('這個檔案內容不是真正的 .xls（簽章不符），無法轉換');
-            // cellNF 保留日期/數字格式，否則日期會變成 46357 這種序號，政府系統匯入會錯
-            const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array', cellNF: true });
-            if (!workbook.SheetNames.length || workbookCellCount(workbook) === 0) throw new Error('試算表沒有任何資料，未產出檔案');
-            // 公式在 .xls 只保留計算值（政府匯入讀值），先數出來轉完明說
-            let formulaCount = 0;
-            workbook.SheetNames.forEach(sn => { const ws = workbook.Sheets[sn]; Object.keys(ws).forEach(k => { if (k[0] !== '!' && ws[k] && ws[k].f) formulaCount++; }); });
-            // 工作表名稱合法化＋去重（非法/過長/重名會讓 Excel 拒絕開啟）
-            const usedNames = new Set();
-            workbook.SheetNames = workbook.SheetNames.map(sn => {
-                const fixed = uniqueSheetName(sn, usedNames);
-                if (fixed !== sn) { workbook.Sheets[fixed] = workbook.Sheets[sn]; delete workbook.Sheets[sn]; }
-                return fixed;
-            });
-            if (targetFormat === 'xls') {
-                // BIFF8 上限 65536 列 / 256 欄，超過會被函式庫默默截斷，必須明說不假裝成功
-                for (const sn of workbook.SheetNames) {
-                    const ref = workbook.Sheets[sn]['!ref'];
-                    if (!ref) continue;
-                    const range = XLSX.utils.decode_range(ref);
-                    if (range.e.r >= 65536 || range.e.c >= 256)
-                        throw new Error(`工作表「${sn}」超過舊版 XLS 上限（65536 列/256 欄），轉成 .xls 會遺失資料。請拆分工作表，或保留 .xlsx 格式`);
-                }
-            }
-            updateProgress(70, `正在寫入 ${targetFormat.toUpperCase()} 格式...`);
-            const bookType = targetFormat === 'xls' ? 'biff8' : 'xlsx';
-            const outBuffer = XLSX.write(workbook, { bookType: bookType, type: 'array' });
-            const mimeType = targetFormat === 'xls'
-                ? 'application/vnd.ms-excel'
-                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-
-            convertedBlob = new Blob([outBuffer], { type: mimeType });
-            updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已保留 ${workbook.SheetNames.length} 個工作表並轉換為 ${outputFileName}` + (formulaCount ? `（${formulaCount} 個公式已轉成計算值，匯入讀值沒問題）` : ''));
-        }
-
-        // ==========================================
-        // 核心演算法 3: HTML 轉 PDF (.pdf) - 內網報表淨化 + 防超長白頁雙引擎
-        // ==========================================
-        function sanitizeExternalHtml(rawHtml, opts) {
-            const preserveLayout = !!(opts && opts.preserveLayout);
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(rawHtml, 'text/html');
-            doc.__removedImages = [];
-
-            doc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
-                const href = link.getAttribute('href') || '';
-                if (!href.startsWith('http://') && !href.startsWith('https://')) {
-                    link.remove();
-                }
-            });
-            doc.querySelectorAll('script, iframe, .print-hide, .modal').forEach(el => el.remove());
-
-            doc.querySelectorAll('img').forEach(img => {
-                const src = (img.getAttribute('src') || '').toLowerCase();
-                if (src.includes('checkbox_checked')) {
-                    const span = doc.createElement('span');
-                    span.textContent = '☑ ';
-                    span.style.fontWeight = 'bold';
-                    span.style.color = '#1d4ed8';
-                    img.replaceWith(span);
-                } else if (src.includes('checkbox')) {
-                    const span = doc.createElement('span');
-                    span.textContent = '☐ ';
-                    span.style.color = '#64748b';
-                    img.replaceWith(span);
-                } else if (!src.startsWith('data:image/') && !src.startsWith('http://') && !src.startsWith('https://')) {
-                    // 相對路徑圖片在瀏覽器裡載不到：移除但記錄檔名，轉 PDF 時明說，不假裝完整
-                    doc.__removedImages.push((img.getAttribute('src') || '').split(/[\\/]/).pop() || '未命名圖片');
-                    img.remove();
-                } else if (src === 'data:image/jpeg;base64,' || src === 'data:image/png;base64,') {
-                    doc.__removedImages.push('空白圖片資料');
-                    img.remove();
-                }
-            });
-
-            const printPicDiv = doc.getElementById('printPicDiv');
-            if (printPicDiv) printPicDiv.remove();
-
-            // 保留版面模式（HTML 轉 PDF）：只加列印輔助，不覆寫原表格框線/底色/對齊/字級，避免跑版
-            const cleanCss = preserveLayout ? `
-                .html-pdf-root, .html-pdf-root * {
-                    -webkit-print-color-adjust: exact !important;
-                    print-color-adjust: exact !important;
-                }
-                .html-pdf-root img { max-width: 100%; }
-                .html-pdf-root tr, .html-pdf-root img { break-inside: avoid; page-break-inside: avoid; }
-                .html-pdf-root thead { display: table-header-group; }
-            ` : `
-                * { box-sizing: border-box; }
-                body, .html-pdf-root {
-                    font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
-                    font-size: 13px;
-                    line-height: 1.5;
-                    color: #1e293b;
-                    background: #ffffff;
-                }
-                h5 {
-                    font-size: 15px;
-                    font-weight: 700;
-                    margin: 14px 0 6px 0;
-                    padding: 5px 10px;
-                    background-color: #f1f5f9;
-                    border-left: 4px solid #2563eb;
-                    color: #0f172a;
-                }
-                table {
-                    width: 100% !important;
-                    border-collapse: collapse !important;
-                    margin-bottom: 10px !important;
-                    table-layout: fixed;
-                    word-wrap: break-word;
-                }
-                th, td {
-                    border: 1px solid #94a3b8 !important;
-                    padding: 6px 8px !important;
-                    vertical-align: top !important;
-                    text-align: left !important;
-                    font-size: 12.5px !important;
-                }
-                th {
-                    background-color: #f8fafc !important;
-                    font-weight: 600 !important;
-                    color: #334155 !important;
-                }
-                pre {
-                    white-space: pre-wrap !important;
-                    word-break: break-word !important;
-                    font-family: inherit !important;
-                    font-size: 12.5px !important;
-                    margin: 0 !important;
-                    background: transparent !important;
-                    border: none !important;
-                }
-                .print-textarea {
-                    max-height: none !important;
-                    overflow: visible !important;
-                }
-                .text-required { color: #dc2626; font-weight: 600; }
-                .text-primary { color: #2563eb; }
-                .label-success {
-                    display: inline-block;
-                    padding: 2px 6px;
-                    background: #16a34a;
-                    color: #fff;
-                    border-radius: 4px;
-                    font-size: 11px;
-                }
-                .label-success::after { content: "✔"; }
-                .label-danger {
-                    display: inline-block;
-                    padding: 2px 6px;
-                    background: #dc2626;
-                    color: #fff;
-                    border-radius: 4px;
-                    font-size: 11px;
-                }
-                .label-danger::after { content: "✘"; }
-                .highlight-area2 {
-                    background-color: #f0fdf4;
-                    border: 1px solid #bbf7d0;
-                    padding: 10px;
-                    margin: 10px 0;
-                    border-radius: 6px;
-                }
-                hr { border: 0; border-top: 1px solid #cbd5e1; margin: 10px 0; }
-            `;
-
-            const styleEl = doc.createElement('style');
-            styleEl.textContent = cleanCss;
-            doc.head.appendChild(styleEl);
-
-            return doc;
-        }
-
-        async function convertHtmlToPdf(file) {
-            if (typeof html2pdf === 'undefined') {
-                throw new Error('HTML 轉 PDF 模組尚未載入完成，請檢查網路連線並重新整理頁面');
-            }
-            updateProgress(15, '正在讀取 HTML 網頁原始碼...');
-            const htmlText = await file.text();
-
-            updateProgress(30, '正在保留原版面（表格框線、底色、對齊不更動）...');
-            const cleanedDoc = sanitizeExternalHtml(htmlText, { preserveLayout: true });
-            if (!cleanedDoc.body || !cleanedDoc.body.textContent.trim()) throw new Error('網頁沒有可轉換的內容，未產出檔案');
-            cleanedHtmlForPrint = '<!DOCTYPE html>\n' + cleanedDoc.documentElement.outerHTML;
-
-            const landscape = getOutputOption() === 'landscape';
-            // A4 內容寬（扣 10mm 邊界）：直式 190mm、橫式 277mm，96dpi 換算 px
-            const contentPx = landscape ? 1047 : 718;
-            const failedResources = (cleanedDoc.__removedImages || []).map(n => `圖片「${n}」（相對路徑，瀏覽器載不到）`);
-
-            const prevScrollY = window.scrollY;
-            window.scrollTo(0, 0);
-
-            const stage = document.createElement('div');
-            stage.style.position = 'absolute';
-            stage.style.top = '0';
-            stage.style.left = '0';
-            stage.style.width = contentPx + 'px';
-            stage.style.backgroundColor = '#ffffff';
-            stage.style.zIndex = '99998';
-
-            const banner = document.createElement('div');
-            banner.style.position = 'fixed';
-            banner.style.top = '16px';
-            banner.style.left = '50%';
-            banner.style.transform = 'translateX(-50%)';
-            banner.style.zIndex = '100000';
-            banner.style.backgroundColor = '#1e293b';
-            banner.style.color = '#ffffff';
-            banner.style.padding = '12px 24px';
-            banner.style.borderRadius = '9999px';
-            banner.style.fontSize = '14px';
-            banner.style.fontWeight = 'bold';
-            banner.style.boxShadow = '0 10px 25px rgba(0,0,0,0.3)';
-            banner.textContent = '⏳ 正在照原版面產生 PDF，請稍候幾秒...';
-            document.body.appendChild(banner);
-
-            const container = document.createElement('div');
-            container.className = 'html-pdf-root';
-            container.style.width = contentPx + 'px';
-            container.style.backgroundColor = '#ffffff';
-            container.style.overflow = 'hidden';
-            // 原 body 的 class 與 inline 樣式（字體、底色等）一併保留
-            if (cleanedDoc.body.className) container.className += ' ' + cleanedDoc.body.className;
-            if (cleanedDoc.body.getAttribute('style')) container.setAttribute('style', container.getAttribute('style') + ';' + cleanedDoc.body.getAttribute('style'));
-            container.style.width = contentPx + 'px';
-            container.style.margin = '0';
-
-            // 原 <style> 全複製；外部 CSS 連結也複製並等待載入（政府系統報表常靠外部 CSS，漏了就只剩文字）
-            cleanedDoc.querySelectorAll('style').forEach(node => {
-                const clone = node.cloneNode(true);
-                // 原 CSS 的 body/html 選擇器改指向渲染容器，字體底色才不會遺失
-                clone.textContent = clone.textContent.replace(/(^|[\s,{}>])(?:body|html)(?=[\s,{.:#\[])/g, '$1.html-pdf-root');
-                container.appendChild(clone);
-            });
-            const cssWaits = [];
-            cleanedDoc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
-                const href = link.getAttribute('href') || '';
-                const name = href.split(/[?#]/)[0].split('/').pop() || href;
-                if (!/^https?:\/\//i.test(href)) {
-                    failedResources.push(`樣式「${name}」（相對路徑，瀏覽器載不到）`);
-                    return;
-                }
-                const el = document.createElement('link');
-                el.rel = 'stylesheet';
-                el.href = href;
-                cssWaits.push(new Promise(resolve => {
-                    let settled = false;
-                    const done = ok => { if (settled) return; settled = true; if (!ok) failedResources.push(`樣式「${name}」載入失敗`); resolve(); };
-                    el.onload = () => done(true);
-                    el.onerror = () => done(false);
-                    setTimeout(() => done(false), 6000);
-                }));
-                container.appendChild(el);
-            });
-
-            const contentWrapper = document.createElement('div');
-            contentWrapper.innerHTML = cleanedDoc.body ? cleanedDoc.body.innerHTML : htmlText;
-            container.appendChild(contentWrapper);
-
-            stage.appendChild(container);
-            document.body.appendChild(stage);
-
-            try {
-                updateProgress(45, '正在等待外部樣式、圖片與字體載入...');
-                await Promise.all(cssWaits);
-
-                // 圖片：等載入完成；失敗的換成明示框並記錄，不假裝完整
-                const imgs = Array.from(container.querySelectorAll('img'));
-                await Promise.all(imgs.map(img => new Promise(resolve => {
-                    const src = img.getAttribute('src') || '';
-                    const name = img.getAttribute('alt') || src.split(/[?#]/)[0].split('/').pop() || '未命名圖片';
-                    let settled = false;
-                    const fail = () => {
-                        if (settled) return; settled = true;
-                        failedResources.push(`圖片「${name}」載入失敗`);
-                        const box = document.createElement('div');
-                        box.textContent = `［圖片載入失敗：${name}］`;
-                        box.style.cssText = 'border:1px dashed #dc2626;color:#dc2626;padding:8px;font-size:12px;display:inline-block';
-                        if (img.getAttribute('width')) box.style.width = img.getAttribute('width') + 'px';
-                        if (img.getAttribute('height')) box.style.height = img.getAttribute('height') + 'px';
-                        img.replaceWith(box);
-                        resolve();
-                    };
-                    if (img.complete && img.naturalWidth > 0) { resolve(); return; }
-                    if (img.complete && img.naturalWidth === 0 && src) { fail(); return; }
-                    const timer = setTimeout(fail, 8000);
-                    img.onload = () => { clearTimeout(timer); if (!settled) { settled = true; resolve(); } };
-                    img.onerror = () => { clearTimeout(timer); fail(); };
-                    if (/^https?:\/\//i.test(src) && !img.crossOrigin) {
-                        img.crossOrigin = 'anonymous';
-                        img.src = src; // 以 CORS 模式重載，避免畫布被污染導致整份失敗
-                    }
-                })));
-                if (document.fonts && document.fonts.ready) {
-                    await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 3000))]);
-                }
-                await new Promise(resolve => setTimeout(resolve, 300));
-
-                // 寬表格自動縮放 fit：量自然寬，超過內容寬就等比縮小，不溢出不裁切
-                let fitNote = '';
-                const naturalWidth = Math.max(container.scrollWidth, contentWrapper.scrollWidth);
-                if (naturalWidth > contentPx + 2) {
-                    const zoom = Math.max(0.4, contentPx / naturalWidth);
-                    contentWrapper.style.zoom = String(zoom);
-                    fitNote = `（寬表格已自動縮放 ${Math.round(zoom * 100)}% 塞進 A4，不裁切）`;
-                    await new Promise(resolve => setTimeout(resolve, 200));
-                }
-
-                const contentHeight = container.scrollHeight;
-                // scale 2 清晰；超長文件受畫布上限限制時才降
-                const safeScale = contentHeight * 2 > 15000 ? Math.max(1, 15000 / contentHeight) : 2;
-
-                updateProgress(78, `正在照原版面輸出 PDF（${landscape ? '橫式' : '直式'} A4）...`);
-                const opt = {
-                    margin: [10, 10, 10, 10],
-                    filename: outputFileName,
-                    image: { type: 'jpeg', quality: 0.95 },
-                    html2canvas: {
-                        scale: safeScale,
-                        useCORS: true,
-                        allowTaint: false,
-                        backgroundColor: '#ffffff',
-                        logging: false,
-                        scrollX: 0,
-                        scrollY: 0,
-                        x: 0,
-                        y: 0,
-                        width: contentPx,
-                        windowWidth: contentPx,
-                        imageTimeout: 15000
-                    },
-                    jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
-                    // 依 CSS 分頁規則，表格列不切半行（tr 已設 break-inside:avoid）
-                    pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'img'] }
-                };
-
-                convertedBlob = await html2pdf().set(opt).from(container).outputPdf('blob');
-
-                // 頁數（供完成訊息；正式驗證在 showSuccessResult）
-                let pageCount = 0;
-                try {
-                    const txt = new TextDecoder('latin1').decode(new Uint8Array(await convertedBlob.arrayBuffer()));
-                    pageCount = (txt.match(/\/Type\s*\/Page[^s]/g) || []).length;
-                } catch (e) { /* 驗證步驟會攔 */ }
-
-                let msg = `已照原版面轉換為 ${outputFileName}${pageCount ? `（共 ${pageCount} 頁）` : ''}${fitNote}`;
-                if (failedResources.length) {
-                    const shown = failedResources.slice(0, 5).join('、');
-                    msg += `。⚠ 有 ${failedResources.length} 個資源載入失敗，PDF 該處不完整：${shown}${failedResources.length > 5 ? '…' : ''}。請確認原檔圖片/樣式可連線後再轉一次`;
-                }
-                await showSuccessResult(msg);
-                nativePrintBtn.classList.remove('hidden');
-            } finally {
-                if (document.body.contains(stage)) document.body.removeChild(stage);
-                if (document.body.contains(banner)) document.body.removeChild(banner);
-                window.scrollTo(0, prevScrollY);
-            }
-        }
-
-        // 原生系統列印轉 PDF 備援功能
-        nativePrintBtn.addEventListener('click', () => {
-            if (!cleanedHtmlForPrint) return;
-            const printWin = window.open('', '_blank');
-            if (!printWin) {
-                showToast('瀏覽器阻擋了彈出視窗，請允許彈出視窗後再試一次！');
-                return;
-            }
-            printWin.document.open();
-            printWin.document.write(cleanedHtmlForPrint);
-            printWin.document.close();
-            setTimeout(() => {
-                printWin.focus();
-                printWin.print();
-            }, 500);
-        });
-
-        // ==========================================
-        // 核心演算法 3.5: HTML 轉 Excel (.xlsx)
-        // ==========================================
-        async function convertHtmlToXlsx(file) {
-            if (typeof XLSX === 'undefined') {
-                throw new Error('Excel 轉換模組尚未載入完成，請重新整理頁面');
-            }
-            updateProgress(20, '正在讀取 HTML 網頁結構...');
-            const htmlText = await file.text();
-
-            updateProgress(45, '正在淨化勾選符號並解析表格...');
-            const cleanedDoc = sanitizeExternalHtml(htmlText);
-            const tables = Array.from(cleanedDoc.querySelectorAll('table'));
-
-            const workbook = XLSX.utils.book_new();
-
-            if (tables.length > 0) {
-                const combinedRows = [];
-
-                tables.forEach((table, idx) => {
-                    let sectionTitle = `表格_${idx + 1}`;
-                    let prev = table.previousElementSibling;
-                    while (prev) {
-                        if (/^H[1-6]$/.test(prev.tagName) && prev.textContent.trim()) {
-                            sectionTitle = prev.textContent.trim();
-                            break;
-                        }
-                        if (prev.tagName === 'TABLE') break;
-                        prev = prev.previousElementSibling;
-                    }
-
-                    const ws = XLSX.utils.table_to_sheet(table, { raw: true });
-                    const safeSheetName = `${idx + 1}_${sectionTitle}`
-                        .replace(/[\\/?*[\]:]/g, '_')
-                        .slice(0, 31);
-                    XLSX.utils.book_append_sheet(workbook, ws, safeSheetName);
-
-                    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                    if (aoa.length > 0) {
-                        combinedRows.push([`【${sectionTitle}】`]);
-                        aoa.forEach(r => combinedRows.push(r));
-                        combinedRows.push([]);
-                    }
-                });
-
-                const masterWs = XLSX.utils.aoa_to_sheet(combinedRows);
-                XLSX.utils.book_append_sheet(workbook, masterWs, '完整報表總覽');
-                workbook.SheetNames.unshift(workbook.SheetNames.pop());
-            } else {
-                const lines = (cleanedDoc.body.innerText || '')
-                    .split(/\r?\n/)
-                    .map(line => line.trim())
-                    .filter(Boolean)
-                    .map(line => [line]);
-                if (!lines.length) throw new Error('網頁沒有可提取的表格或文字，未產出檔案');
-                const ws = XLSX.utils.aoa_to_sheet(lines);
-                XLSX.utils.book_append_sheet(workbook, ws, '網頁文字內容');
-            }
-
-            updateProgress(85, '正在封裝 Excel (.xlsx) 檔案...');
-            const outBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-            convertedBlob = new Blob([outBuffer], {
-                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-            });
-
-            updateProgress(100, '轉換完成！');
-            const summary = tables.length > 0
-                ? `已提取 ${tables.length} 個表格並建立「完整報表總覽」分頁，生成 ${outputFileName}`
-                : `已將網頁文字段落轉換為 ${outputFileName}`;
-            await showSuccessResult(summary);
-        }
-
-        // ==========================================
-        // 核心演算法 3.6: HTML 轉 CSV (.csv)
-        // ==========================================
-        async function convertHtmlToCsv(file) {
-            if (typeof XLSX === 'undefined') {
-                throw new Error('表格解析模組尚未載入完成，請重新整理頁面');
-            }
-            updateProgress(25, '正在讀取 HTML 網頁結構...');
-            const htmlText = await file.text();
-
-            updateProgress(55, '正在清理勾選符號並匯整表格為 CSV...');
-            const cleanedDoc = sanitizeExternalHtml(htmlText);
-            const tables = Array.from(cleanedDoc.querySelectorAll('table'));
-            const combinedRows = [];
-
-            if (tables.length > 0) {
-                tables.forEach((table, idx) => {
-                    let sectionTitle = `表格_${idx + 1}`;
-                    let prev = table.previousElementSibling;
-                    while (prev) {
-                        if (/^H[1-6]$/.test(prev.tagName) && prev.textContent.trim()) {
-                            sectionTitle = prev.textContent.trim();
-                            break;
-                        }
-                        if (prev.tagName === 'TABLE') break;
-                        prev = prev.previousElementSibling;
-                    }
-
-                    const ws = XLSX.utils.table_to_sheet(table, { raw: true });
-                    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                    if (aoa.length > 0) {
-                        combinedRows.push([`【${sectionTitle}】`]);
-                        aoa.forEach(r => combinedRows.push(r));
-                        combinedRows.push([]);
-                    }
-                });
-            } else {
-                const lines = (cleanedDoc.body.innerText || '')
-                    .split(/\r?\n/)
-                    .map(line => line.trim())
-                    .filter(Boolean)
-                    .map(line => [line]);
-                combinedRows.push(...(lines.length ? lines : [['(網頁無可提取內容)']]));
-            }
-
-            if (!combinedRows.some(r => r.some(c => String(c).trim() !== ''))) throw new Error('網頁沒有可提取的表格或文字，未產出檔案');
-            const masterWs = XLSX.utils.aoa_to_sheet(combinedRows);
-            const csvOutput = XLSX.utils.sheet_to_csv(masterWs);
-            convertedBlob = new Blob(['\uFEFF' + csvOutput], { type: 'text/csv;charset=utf-8;' });
-
-            updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已將 HTML 內容彙整轉換為 ${outputFileName}`);
-        }
-
-        // ==========================================
-        // 核心演算法 3.7: XML 轉 CSV / XLSX
-        // ==========================================
-        async function convertXmlToSpreadsheet(file, targetFormat) {
-            if (typeof XLSX === 'undefined') {
-                throw new Error('試算表轉換模組尚未載入完成，請重新整理頁面');
-            }
-            updateProgress(25, '正在解析 XML 結構...');
-            const xmlText = await file.text();
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(xmlText, 'application/xml');
-
-            if (xmlDoc.querySelector('parsererror')) {
-                throw new Error('XML 格式解析失敗，請確認檔案內容是否完整');
-            }
-
-            const workbook = XLSX.utils.book_new();
-            const worksheets = Array.from(xmlDoc.getElementsByTagName('Worksheet'));
-
-            if (worksheets.length > 0) {
-                const usedXmlNames = new Set();
-                worksheets.forEach((wsNode, idx) => {
-                    const sheetName = uniqueSheetName(wsNode.getAttribute('name') || `工作表_${idx + 1}`, usedXmlNames);
-                    const rowNodes = Array.from(wsNode.getElementsByTagName('Row'));
-                    const aoa = [];
-                    let headerExtracted = false;
-
-                    rowNodes.forEach(rowNode => {
-                        const cells = Array.from(rowNode.children);
-                        if (!headerExtracted) {
-                            const headers = cells.map(c => c.tagName.replace(/^Col_\d+_?/, ''));
-                            if (headers.some(h => h !== '')) {
-                                aoa.push(headers);
-                            }
-                            headerExtracted = true;
-                        }
-                        aoa.push(cells.map(c => c.textContent || ''));
-                    });
-
-                    const ws = XLSX.utils.aoa_to_sheet(aoa.length ? aoa : [['(空白工作表)']]);
-                    XLSX.utils.book_append_sheet(workbook, ws, sheetName);
-                });
-            } else {
-                const rootChildren = Array.from(xmlDoc.documentElement.children);
-                const aoa = [];
-                if (rootChildren.length > 0) {
-                    const headers = [];
-                    rootChildren.forEach(item => Array.from(item.children).forEach(c => { if (!headers.includes(c.tagName)) headers.push(c.tagName); }));
-                    if (headers.length > 0) {
-                        aoa.push(headers);
-                        rootChildren.forEach(item => {
-                            const map = {};
-                            Array.from(item.children).forEach(c => { map[c.tagName] = c.textContent || ''; });
-                            aoa.push(headers.map(h => map[h] ?? ''));
-                        });
-                    } else {
-                        aoa.push(['節點名稱', '內容值']);
-                        rootChildren.forEach(item => aoa.push([item.tagName, item.textContent || '']));
-                    }
-                }
-                const ws = XLSX.utils.aoa_to_sheet(aoa.length ? aoa : [['(無資料)']]);
-                XLSX.utils.book_append_sheet(workbook, ws, 'XML資料');
-            }
-
-            updateProgress(80, `正在生成 ${targetFormat.toUpperCase()} 檔案...`);
-            if (targetFormat === 'csv') {
-                const firstSheetName = workbook.SheetNames[0];
-                const csvOutput = XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheetName]);
-                convertedBlob = new Blob(['\uFEFF' + csvOutput], { type: 'text/csv;charset=utf-8;' });
-                const note = workbook.SheetNames.length > 1 ? `（已匯出首個工作表「${firstSheetName}」）` : '';
-                updateProgress(100, '轉換完成！');
-                await showSuccessResult(`已成功將 XML 轉換為 ${outputFileName} ${note}`);
-            } else {
-                const outBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
-                convertedBlob = new Blob([outBuffer], {
-                    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                });
-                updateProgress(100, '轉換完成！');
-                await showSuccessResult(`已保留 ${workbook.SheetNames.length} 個工作表並轉換為 ${outputFileName}`);
-            }
-        }
-
-        // ==========================================
-        // 共用輔助函式：解析 PPTX 投影片文字
-        // ==========================================
-        async function extractSlidesFromPptx(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const zip = await JSZip.loadAsync(new Uint8Array(arrayBuffer));
-
-            const slideFiles = Object.keys(zip.files)
-                .filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-                .sort((a, b) => {
-                    const numA = parseInt(a.match(/slide(\d+)\.xml/)[1], 10);
-                    const numB = parseInt(b.match(/slide(\d+)\.xml/)[1], 10);
-                    return numA - numB;
-                });
-
-            if (slideFiles.length === 0) {
-                throw new Error('無法在簡報中找到任何投影片內容');
-            }
-
-            const parser = new DOMParser();
-            const slidesData = [];
-
-            for (let i = 0; i < slideFiles.length; i++) {
-                const xmlStr = await zip.files[slideFiles[i]].async('string');
-                const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
-                
-                const paragraphs = Array.from(xmlDoc.getElementsByTagName('a:p'));
-                const lines = [];
-
-                paragraphs.forEach(p => {
-                    const texts = Array.from(p.getElementsByTagName('a:t'))
-                        .map(t => t.textContent)
-                        .join('');
-                    if (texts.trim().length > 0) {
-                        lines.push(texts.trim());
-                    }
-                });
-
-                slidesData.push({
-                    slideNumber: i + 1,
-                    lines: lines
-                });
-            }
-
-            return slidesData;
-        }
-
-        // ==========================================
-        // 核心演算法 4: PPTX 轉 Word (.docx)
-        // ==========================================
-        async function convertPptxToWord(file) {
-            if (typeof window.docx === 'undefined') {
-                throw new Error('Word 生成模組尚未載入完成，請檢查網路連線並重新整理頁面');
-            }
-            updateProgress(25, '正在解壓縮並讀取簡報結構...');
-            const slidesData = await extractSlidesFromPptx(file);
-
-            if (!slidesData.some(s => s.lines.length > 0)) throw new Error('簡報沒有任何文字內容，未產出檔案');
-            updateProgress(65, `正在將 ${slidesData.length} 張投影片轉換為 Word 段落...`);
-            const { Document, Packer, Paragraph, TextRun, HeadingLevel, PageBreak } = window.docx;
-            const docChildren = [];
-
-            slidesData.forEach((slide, idx) => {
-                docChildren.push(
-                    new Paragraph({
-                        heading: HeadingLevel.HEADING_2,
-                        children: [
-                            new TextRun({
-                                text: `第 ${slide.slideNumber} 頁投影片`,
-                                font: "Microsoft JhengHei",
-                                bold: true,
-                                color: "2563EB"
-                            })
-                        ],
-                        spacing: { before: 200, after: 120 }
-                    })
-                );
-
-                if (slide.lines.length === 0) {
-                    docChildren.push(
-                        new Paragraph({
-                            children: [
-                                new TextRun({
-                                    text: "（此頁無文字內容）",
-                                    font: "Microsoft JhengHei",
-                                    color: "94A3B8",
-                                    size: 20
-                                })
-                            ]
-                        })
-                    );
-                } else {
-                    slide.lines.forEach((line, lineIdx) => {
-                        docChildren.push(
-                            new Paragraph({
-                                children: [
-                                    new TextRun({
-                                        text: line,
-                                        font: "Microsoft JhengHei",
-                                        bold: lineIdx === 0,
-                                        size: lineIdx === 0 ? 26 : 22
-                                    })
-                                ],
-                                spacing: { after: 100 }
-                            })
-                        );
-                    });
-                }
-
-                if (getOutputOption() !== 'continuous' && idx < slidesData.length - 1) {
-                    docChildren.push(new Paragraph({ children: [new PageBreak()] }));
-                }
-            });
-
-            updateProgress(88, '正在封裝 Word (.docx) 文件...');
-            const doc = new Document({
-                sections: [{ properties: {}, children: docChildren }]
-            });
-
-            convertedBlob = await Packer.toBlob(doc);
-            updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已從 ${slidesData.length} 張投影片提取文字，生成 ${outputFileName}`);
-        }
-
-        // ==========================================
-        // 核心演算法 5: PPTX 轉 CSV (.csv)
-        // ==========================================
-        async function convertPptxToCsv(file) {
-            updateProgress(30, '正在解析簡報投影片文字...');
-            const slidesData = await extractSlidesFromPptx(file);
-
-            if (!slidesData.some(s => s.lines.length > 0)) throw new Error('簡報沒有任何文字內容，未產出檔案');
-            updateProgress(70, '正在生成 CSV 表格資料...');
-            const csvRows = ['"投影片頁碼","段落序號","文字內容"'];
-
-            slidesData.forEach(slide => {
-                if (slide.lines.length === 0) {
-                    csvRows.push(`"${slide.slideNumber}","0","(無文字內容)"`);
-                } else {
-                    slide.lines.forEach((line, idx) => {
-                        const escapedText = line.replace(/"/g, '""');
-                        csvRows.push(`"${slide.slideNumber}","${idx + 1}","${escapedText}"`);
-                    });
-                }
-            });
-
-            const csvString = '\uFEFF' + csvRows.join('\r\n');
-            convertedBlob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-
-            updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已整理 ${slidesData.length} 張投影片文字至 ${outputFileName}`);
-        }
-
-        // ==========================================
-        // 核心演算法 6: XLSX 轉 XML (.xml)
-        // ==========================================
-        async function convertXlsxToXml(file) {
-            updateProgress(25, '正在讀取 Excel 活頁簿...');
-            const arrayBuffer = await file.arrayBuffer();
-            const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
-
-            updateProgress(65, '正在序列化為標準 XML 結構...');
-            const escapeXml = (unsafe) => {
-                if (unsafe === null || unsafe === undefined) return '';
-                return String(unsafe).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[<>&'"]/g, (c) => {
-                    switch (c) {
-                        case '<': return '&lt;';
-                        case '>': return '&gt;';
-                        case '&': return '&amp;';
-                        case '\'': return '&apos;';
-                        case '"': return '&quot;';
-                    }
-                });
-            };
-
-            const sanitizeTagName = (name, fallback) => {
-                let cleaned = String(name || '').trim().replace(/[^a-zA-Z0-9_\u4e00-\u9fa5-]/g, '_');
-                if (/^xml/i.test(cleaned)) cleaned = `${fallback}_${cleaned}`;
-                if (!cleaned || /^[0-9-]/.test(cleaned)) {
-                    cleaned = `${fallback}_${cleaned}`;
-                }
-                return cleaned;
-            };
-
-            let xmlLines = ['<?xml version="1.0" encoding="UTF-8"?>', '<Workbook>'];
-
-            workbook.SheetNames.forEach(sheetName => {
-                const sheet = workbook.Sheets[sheetName];
-                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-                xmlLines.push(`  <Worksheet name="${escapeXml(sheetName)}">`);
-
-                if (rows.length > 0) {
-                    const seenTags = {};
-                    const headers = rows[0].map((h, i) => {
-                        let t = sanitizeTagName(h, `Col_${i + 1}`);
-                        if (seenTags[t]) t = `${t}_${i + 1}`;
-                        seenTags[t] = true;
-                        return t;
-                    });
-                    
-                    for (let r = 1; r < rows.length; r++) {
-                        const row = rows[r];
-                        if (row.every(cell => cell === '')) continue;
-
-                        xmlLines.push(`    <Row index="${r}">`);
-                        for (let c = 0; c < headers.length; c++) {
-                            const tagName = headers[c];
-                            const val = row[c] !== undefined ? row[c] : '';
-                            xmlLines.push(`      <${tagName}>${escapeXml(val)}</${tagName}>`);
-                        }
-                        xmlLines.push(`    </Row>`);
-                    }
-                }
-
-                xmlLines.push(`  </Worksheet>`);
-            });
-
-            xmlLines.push('</Workbook>');
-
-            const xmlContent = xmlLines.join('\n');
-            convertedBlob = new Blob([xmlContent], { type: 'application/xml;charset=utf-8;' });
-
-            updateProgress(100, '轉換完成！');
-            await showSuccessResult(`已將 ${workbook.SheetNames.length} 個工作表轉換為 ${outputFileName}`);
-        }
-
-        // ==========================================
-        // 核心演算法 7: XLSX 轉 CSV (.csv)
-        // ==========================================
-        async function convertXlsxToCsv(file) {
-            updateProgress(30, '正在讀取 Excel 試算表...');
-            const arrayBuffer = await file.arrayBuffer();
-            const workbook = XLSX.read(new Uint8Array(arrayBuffer), { type: 'array' });
-
-            updateProgress(70, '正在生成 UTF-8 CSV 檔案...');
-            const firstSheetName = workbook.SheetNames.find(sn =>
-                XLSX.utils.sheet_to_json(workbook.Sheets[sn], { header: 1 }).some(r => r.some(c => c !== '' && c != null)));
-            if (!firstSheetName) throw new Error('試算表全部是空白，未產出檔案');
-            const worksheet = workbook.Sheets[firstSheetName];
-            const csvOutput = XLSX.utils.sheet_to_csv(worksheet, { FS: getOutputOption() || ',' });
-
-            const csvWithBom = '\uFEFF' + csvOutput;
-            convertedBlob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' });
-
-            updateProgress(100, '轉換完成！');
-            const note = workbook.SheetNames.length > 1 ? `（已匯出首個工作表「${firstSheetName}」）` : '';
-            await showSuccessResult(`已成功轉換為 ${outputFileName} ${note}`);
-        }
-
-        // ===== 產出自我驗證：驗證不過絕不顯示成功（修復假性成功）=====
-        async function verifyOutputBlob(blob, fileName) {
-            if (!blob || blob.size === 0) throw new Error('產出檔案是空的，轉換未成功');
-            const ext = (fileName.split('.').pop() || '').toLowerCase();
-            const buf = await blob.arrayBuffer();
-            const bytes = new Uint8Array(buf);
-            const head = String.fromCharCode(...bytes.slice(0, 8));
-            if (ext === 'docx' || ext === 'xlsx') {
-                if (!(bytes[0] === 0x50 && bytes[1] === 0x4B)) throw new Error('產出檔案簽章錯誤（不是有效的 Office 壓縮格式）');
-                if (typeof JSZip === 'undefined') throw new Error('驗證模組未載入，無法確認產出');
-                const zip = await JSZip.loadAsync(new Uint8Array(buf));
-                const names = Object.keys(zip.files);
-                if (!names.includes('[Content_Types].xml')) throw new Error('產出缺少 [Content_Types].xml，Word/Excel 會拒絕開啟');
-                if (ext === 'docx') {
-                    if (!names.includes('word/document.xml')) throw new Error('產出缺少 word/document.xml');
-                    const docXml = await zip.files['word/document.xml'].async('string');
-                    if (new DOMParser().parseFromString(docXml, 'application/xml').querySelector('parsererror'))
-                        throw new Error('產出的 document.xml 無法解析');
-                    // 圖片副檔名必須與實際格式一致，否則 Word 會要求修復/拒絕匯入
-                    for (const n of names.filter(x => x.startsWith('word/media/') && !x.endsWith('/'))) {
-                        const b = await zip.files[n].async('uint8array');
-                        const isJpg = b[0] === 0xFF && b[1] === 0xD8;
-                        const isPng = b[0] === 0x89 && b[1] === 0x50;
-                        if ((/\.png$/i.test(n) && !isPng) || (/\.jpe?g$/i.test(n) && !isJpg))
-                            throw new Error('產出圖片格式與副檔名不一致，Word 無法匯入');
-                    }
-                    if (!/<w:t[^>]*>[^<]+<\/w:t>/.test(docXml) && !names.some(x => x.startsWith('word/media/') && !x.endsWith('/')))
-                        throw new Error('產出的 Word 沒有任何文字或圖片內容');
-                } else {
-                    if (!names.includes('xl/workbook.xml')) throw new Error('產出缺少 xl/workbook.xml');
-                    const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
-                    if (!wb.SheetNames.length) throw new Error('產出的 Excel 沒有工作表');
-                    let cells = 0;
-                    wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1 }).forEach(r => r.forEach(c => { if (c !== '' && c != null) cells++; })));
-                    if (cells === 0) throw new Error('產出的 Excel 全部是空白');
-                }
-            } else if (ext === 'xls') {
-                const ole = [0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1];
-                if (!ole.every((v,i) => bytes[i] === v)) throw new Error('產出不是有效的舊版 XLS（BIFF）格式');
-                const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
-                if (!wb.SheetNames.length) throw new Error('產出的 XLS 沒有工作表');
-                let xlsCells = 0;
-                wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1 }).forEach(r => r.forEach(c => { if (c !== '' && c != null) xlsCells++; })));
-                if (xlsCells === 0) throw new Error('產出的 XLS 全部是空白');
-            } else if (ext === 'pdf') {
-                if (!head.startsWith('%PDF-')) throw new Error('產出不是有效的 PDF');
-                const tail = new TextDecoder('latin1').decode(bytes.slice(-2048));
-                if (!tail.includes('%%EOF')) throw new Error('產出的 PDF 不完整（缺 EOF）');
-                const all = new TextDecoder('latin1').decode(bytes);
-                const pageCount = (all.match(/\/Type\s*\/Page[^s]/g) || []).length;
-                if (pageCount === 0) throw new Error('產出的 PDF 沒有任何頁面');
-                // 非空白：要有實際內容（圖片或文字串流），只有空白頁不算成功
-                const hasContent = /\/Subtype\s*\/Image/.test(all) || /\bBT\b[\s\S]{0,200}?\bTj\b/.test(all) || /\/Length\s*[1-9]\d{3,}/.test(all);
-                if (!hasContent || blob.size < 1500) throw new Error('產出的 PDF 是空白頁，未提供下載');
-                return { pages: pageCount };
-            } else if (ext === 'csv') {
-                const text = new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
-                const lines = text.split(/\r?\n/).filter(l => l.replace(/[",]/g,'').trim().length > 0);
-                if (lines.length === 0) throw new Error('產出的 CSV 沒有資料');
-                // 引號必須成對
-                if (((text.match(/"/g) || []).length % 2) !== 0) throw new Error('產出的 CSV 引號不成對，無法匯入');
-            } else if (ext === 'xml') {
-                const text = new TextDecoder('utf-8').decode(bytes);
-                const doc = new DOMParser().parseFromString(text, 'application/xml');
-                if (doc.querySelector('parsererror')) throw new Error('產出的 XML 無法解析');
-                if (!doc.documentElement || doc.documentElement.children.length === 0) throw new Error('產出的 XML 沒有資料節點');
-            }
-            return true;
-        }
-        function uniqueSheetName(name, used) {
-            let base = String(name || '工作表').replace(/[\\/?*[\]:]/g, '_').trim() || '工作表';
-            base = base.slice(0, 31);
-            let candidate = base, i = 2;
-            while (used.has(candidate)) {
-                const suffix = `_${i++}`;
-                candidate = base.slice(0, 31 - suffix.length) + suffix;
-            }
-            used.add(candidate);
-            return candidate;
-        }
-        function workbookCellCount(wb) {
-            let n = 0;
-            wb.SheetNames.forEach(sn => XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1 }).forEach(r => r.forEach(c => { if (c !== '' && c != null) n++; })));
-            return n;
-        }
-
-        // ===== 預覽與列印（全模式，驗證通過後才顯示） =====
-        function escapeHtml(v) {
-            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        }
-        function rowsToTableHtml(rows, maxRows) {
-            const shown = rows.slice(0, maxRows);
-            if (!shown.length) return '<p>（無資料）</p>';
-            let h = '<div style="overflow-x:auto"><table>';
-            shown.forEach((r, i) => {
-                h += '<tr>' + r.map(c => i === 0 ? `<th>${escapeHtml(c)}</th>` : `<td>${escapeHtml(c)}</td>`).join('') + '</tr>';
-            });
-            h += '</table></div>';
-            if (rows.length > maxRows) h += `<p style="color:#64748b;font-size:12px">預覽前 ${maxRows} 列，共 ${rows.length} 列；列印與下載為完整內容。</p>`;
-            return h;
-        }
-        async function buildPreview(blob, fileName) {
-            clearPreview();
-            const ext = (fileName.split('.').pop() || '').toLowerCase();
-            const buf = await blob.arrayBuffer();
-            if (ext === 'pdf') {
-                previewObjectUrl = URL.createObjectURL(blob);
-                previewContent.innerHTML = `<iframe title="PDF 預覽" src="${previewObjectUrl}"></iframe>` +
-                    `<p style="font-size:12.5px;color:#64748b">若手機未顯示 PDF 預覽，請按「列印」或「下載」開啟檔案。</p>`;
-                previewPrintHtml = ''; // PDF 直接列印 blob
-            } else if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
-                const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
-                let prev = '', print = `<h2>${escapeHtml(fileName)}</h2>`;
-                wb.SheetNames.forEach(sn => {
-                    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
-                    if (wb.SheetNames.length > 1) { prev += `<p><b>${escapeHtml(sn)}</b></p>`; print += `<h3>${escapeHtml(sn)}</h3>`; }
-                    prev += rowsToTableHtml(rows, 50);
-                    print += rowsToTableHtml(rows, rows.length);
-                });
-                previewContent.innerHTML = prev;
-                previewPrintHtml = print;
-            } else if (ext === 'docx' || ext === 'pptx') {
-                const zip = await JSZip.loadAsync(new Uint8Array(buf));
-                let paras = [];
-                if (ext === 'docx') {
-                    const xml = await zip.files['word/document.xml'].async('string');
-                    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-                    paras = Array.from(doc.getElementsByTagName('w:p')).map(p =>
-                        Array.from(p.getElementsByTagName('w:t')).map(t => t.textContent).join('')).filter(t => t.trim());
-                } else {
-                    const slides = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
-                        .sort((a,b) => parseInt(a.match(/slide(\d+)/)[1]) - parseInt(b.match(/slide(\d+)/)[1]));
-                    for (const sn of slides) {
-                        const doc = new DOMParser().parseFromString(await zip.files[sn].async('string'), 'application/xml');
-                        Array.from(doc.getElementsByTagName('a:p')).forEach(p => {
-                            const t = Array.from(p.getElementsByTagName('a:t')).map(x => x.textContent).join('');
-                            if (t.trim()) paras.push(t);
-                        });
-                    }
-                }
-                let html = paras.length ? paras.map(t => `<p>${escapeHtml(t)}</p>`).join('') : '';
-                const media = Object.keys(zip.files).filter(n => /^(word|ppt)\/media\//.test(n) && !n.endsWith('/'));
-                for (const m of media) {
-                    const b = await zip.files[m].async('blob');
-                    const url = URL.createObjectURL(b);
-                    html += `<img alt="文件圖片" src="${url}">`;
-                }
-                if (!html) html = '<p>（此檔案無可預覽的文字，請下載開啟）</p>';
-                previewContent.innerHTML = html;
-                previewPrintHtml = `<h2>${escapeHtml(fileName)}</h2>` + html;
-            } else if (ext === 'xml') {
-                const text = new TextDecoder('utf-8').decode(new Uint8Array(buf));
-                const shown = text.length > 20000 ? text.slice(0, 20000) + '\n…（預覽截斷，列印與下載為完整內容）' : text;
-                previewContent.innerHTML = `<pre>${escapeHtml(shown)}</pre>`;
-                previewPrintHtml = `<h2>${escapeHtml(fileName)}</h2><pre>${escapeHtml(text)}</pre>`;
-            } else {
-                previewContent.innerHTML = '<p>（此格式請下載後開啟）</p>';
-                previewPrintHtml = '';
-            }
-            previewReady = true;
-            previewDetails.classList.remove('hidden');
-            previewDetails.open = false; // 預設收合，點「預覽」展開
-        }
-        previewToggleBtn.addEventListener('click', () => {
-            const show = !previewDetails.open;
-            previewDetails.open = show;
-            previewToggleBtn.setAttribute('aria-expanded', String(show));
-            document.getElementById('preview-toggle-text').textContent = show ? '收合預覽' : '預覽';
-            if (show) previewDetails.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-        function printHtmlDocument(html) {
-            const win = window.open('', '_blank');
-            if (!win) return false;
-            win.document.open();
-            win.document.write('<!DOCTYPE html><html lang="zh-TW"><head><meta charset="utf-8">' +
-                '<meta name="viewport" content="width=device-width, initial-scale=1">' +
-                `<title>${escapeHtml(outputFileName)}</title><style>` +
-                'body{font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;color:#111;margin:24px}' +
-                'table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #94a3b8;padding:5px 7px;text-align:left;vertical-align:top;word-break:break-word}' +
-                'th{background:#f1f5f9}p{line-height:1.65}pre{white-space:pre-wrap;word-break:break-word;font-size:12.5px}' +
-                'img{max-width:100%}@media print{body{margin:0}}' +
-                '</style></head><body class="print-doc">' + html + '</body></html>');
-            win.document.close();
-            setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 400);
-            return true;
-        }
-        function printSamePage(html) {
-            const area = document.getElementById('print-area');
-            area.innerHTML = html;
-            document.body.classList.add('printing');
-            const cleanup = () => { document.body.classList.remove('printing'); area.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
-            window.addEventListener('afterprint', cleanup);
-            setTimeout(cleanup, 60000);
-            window.print();
-        }
-        printBtn.addEventListener('click', () => {
-            if (!convertedBlob || !previewReady) { showToast('尚無可列印的轉換結果，請先完成轉檔。'); return; }
-            const ext = (outputFileName.split('.').pop() || '').toLowerCase();
-            // HTML 轉 PDF：優先印乾淨向量版面
-            if (currentMode === 'html2pdf' && cleanedHtmlForPrint) {
-                if (!printHtmlDocument(cleanedHtmlForPrint.replace(/^<!DOCTYPE html>\s*/i, ''))) {
-                    showToast('瀏覽器阻擋新視窗，改用同頁列印；若仍無法列印，請下載檔案後列印。');
-                    printSamePage(previewPrintHtml || `<p>${escapeHtml(outputFileName)}</p>`);
-                }
-                return;
-            }
-            if (ext === 'pdf') {
-                const url = previewObjectUrl || URL.createObjectURL(convertedBlob);
-                const win = window.open(url, '_blank');
-                if (win) { setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 800); }
-                else {
-                    showToast('瀏覽器阻擋新視窗：已展開預覽，請在 PDF 預覽上用分享／列印，或下載後列印。');
-                    if (!previewDetails.open) previewToggleBtn.click();
-                }
-                return;
-            }
-            if (!previewPrintHtml) { showToast('此格式無法直接列印預覽，請下載檔案後列印。'); return; }
-            if (!printHtmlDocument(previewPrintHtml)) {
-                showToast('瀏覽器阻擋新視窗，改用同頁列印（只印內容）。');
-                printSamePage(previewPrintHtml);
-            }
-        });
-
-        // 顯示成功與下載按鈕（先驗證產出，過了才顯示成功）
-        async function showSuccessResult(detailText) {
-            updateProgress(95, '正在驗證產出檔案可否開啟...');
-            try {
-                await verifyOutputBlob(convertedBlob, outputFileName);
-            } catch (e) {
-                convertedBlob = null;
-                resultArea.classList.add('hidden');
-                clearPreview();
-                throw new Error('產出驗證失敗，未提供下載：' + e.message);
-            }
-            try { await buildPreview(convertedBlob, outputFileName); }
-            catch (e) {
-                clearPreview();
-                previewContent.innerHTML = '<p>預覽產生失敗，請下載檔案開啟；列印請下載後進行。</p>';
-                previewDetails.classList.remove('hidden');
-            }
-            updateProgress(100, '轉換完成！');
-            document.getElementById('result-detail').textContent = detailText + '（已驗證檔案可開啟）';
-            document.getElementById('download-btn-text').textContent = `下載 ${outputFileName}`;
-            resultArea.classList.remove('hidden');
-        }
-
-        // 觸發檔案下載 (相容 iOS Safari 與 Android Chrome)
-        downloadBtn.addEventListener('click', () => {
-            if (!convertedBlob || !outputFileName) return;
-
-            const url = URL.createObjectURL(convertedBlob);
-            const a = document.createElement('a');
-            a.style.display = 'none';
-            a.href = url;
-            a.download = outputFileName;
-            document.body.appendChild(a);
-            a.click();
-
-            setTimeout(() => {
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            }, 1500);
-        });
-
-
-        // ===== 相機與照片掃描：照片轉 PDF / Word 圖片頁（本機處理） =====
-        const cameraInput = document.getElementById('camera-input');
-        const importPhotoInput = document.getElementById('import-photo-input');
-        let pendingPhotos = [];
-        document.getElementById('camera-scan-btn').addEventListener('click', () => cameraInput.click());
-        document.getElementById('import-photo-btn').addEventListener('click', () => importPhotoInput.click());
-        [cameraInput, importPhotoInput].forEach(inp => inp.addEventListener('change', (e) => {
-            const files = Array.from(e.target.files || []).filter(f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name));
-            e.target.value = '';
-            if (!files.length) { showToast('請選擇照片檔案。'); return; }
-            files.forEach(f => pendingPhotos.push({ file: f, url: URL.createObjectURL(f) }));
-            renderPhotoList();
-        }));
-        function renderPhotoList() {
-            const wrap = document.getElementById('photo-list-wrap');
-            const list = document.getElementById('photo-list');
-            document.getElementById('photo-count').textContent = `已選 ${pendingPhotos.length} 張照片`;
-            wrap.classList.toggle('hidden', pendingPhotos.length === 0);
-            list.innerHTML = '';
-            pendingPhotos.forEach((item, i) => {
-                const row = document.createElement('div');
-                row.className = 'flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-2';
-                row.innerHTML = `<img src="${item.url}" alt="" class="w-14 h-14 rounded-xl object-cover flex-shrink-0 bg-white">
-                    <div class="min-w-0 flex-1"><div class="font-bold text-slate-800">第 ${i + 1} 張</div>
-                    <div class="text-sm text-slate-500 truncate">${item.file.name.replace(/[<>&"]/g, '')}</div></div>
-                    <button type="button" data-act="up" class="min-w-[44px] min-h-[44px] text-blue-700 font-extrabold" aria-label="上移">↑</button>
-                    <button type="button" data-act="down" class="min-w-[44px] min-h-[44px] text-blue-700 font-extrabold" aria-label="下移">↓</button>
-                    <button type="button" data-act="del" class="min-w-[44px] min-h-[44px] text-red-600 font-extrabold" aria-label="刪除">✕</button>`;
-                row.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
-                    const act = btn.dataset.act;
-                    if (act === 'del') { URL.revokeObjectURL(item.url); pendingPhotos.splice(i, 1); }
-                    else if (act === 'up' && i > 0) { [pendingPhotos[i-1], pendingPhotos[i]] = [pendingPhotos[i], pendingPhotos[i-1]]; }
-                    else if (act === 'down' && i < pendingPhotos.length - 1) { [pendingPhotos[i+1], pendingPhotos[i]] = [pendingPhotos[i], pendingPhotos[i+1]]; }
-                    renderPhotoList();
-                }));
-                list.appendChild(row);
-            });
-        }
-        document.getElementById('photo-clear-btn').addEventListener('click', () => {
-            pendingPhotos.forEach(p => URL.revokeObjectURL(p.url)); pendingPhotos = []; renderPhotoList();
-        });
-        document.getElementById('photo-convert-btn').addEventListener('click', async () => {
-            if (!pendingPhotos.length) { showToast('請先拍照或匯入照片。'); return; }
-            await handleScanFiles(pendingPhotos.map(p => p.file));
-        });
-        async function decodeScanImage(file) {
-            let bitmap = null, url = null;
-            try {
-                if (typeof createImageBitmap === 'function') bitmap = await createImageBitmap(file);
-                else throw new Error('no createImageBitmap');
-            } catch (e) {
-                url = URL.createObjectURL(file);
-                bitmap = await new Promise((resolve, reject) => {
-                    const img = new Image();
-                    img.onload = () => resolve(img);
-                    img.onerror = () => reject(new Error('照片無法讀取：' + file.name));
-                    img.src = url;
-                });
-            }
-            const srcW = bitmap.width || bitmap.naturalWidth, srcH = bitmap.height || bitmap.naturalHeight;
-            if (!srcW || !srcH) throw new Error('照片尺寸無法讀取：' + file.name);
-            const scale = Math.min(1, 2000 / Math.max(srcW, srcH));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(srcW * scale));
-            canvas.height = Math.max(1, Math.round(srcH * scale));
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            if (bitmap.close) bitmap.close();
-            if (url) URL.revokeObjectURL(url);
-            return canvas;
-        }
-        function canvasBytes(canvas, type, quality) {
-            const dataUrl = canvas.toDataURL(type, quality);
-            const bin = atob(dataUrl.split(',')[1]);
-            const bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            return bytes;
-        }
-        function buildScanPdf(pages) {
-            // 最小可用 PDF：每頁一張 JPEG（DCTDecode），A4 內等比置中
-            const enc = new TextEncoder();
-            const chunks = []; let length = 0; const offsets = [];
-            const push = (data) => { const b = typeof data === 'string' ? enc.encode(data) : data; chunks.push(b); length += b.length; };
-            push('%PDF-1.4\n');
-            const totalObjects = 2 + pages.length * 3;
-            const obj = (num, body) => { offsets[num] = length; push(num + ' 0 obj\n'); if (typeof body === 'function') body(); else push(body); push('\nendobj\n'); };
-            obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-            obj(2, '<< /Type /Pages /Kids [' + pages.map((_, i) => (3 + i * 3) + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>');
-            pages.forEach((pg, i) => {
-                const pageObj = 3 + i * 3, contentObj = pageObj + 1, imageObj = pageObj + 2;
-                const landscape = pg.width > pg.height;
-                const pageW = landscape ? 842 : 595, pageH = landscape ? 595 : 842, margin = 24;
-                const scale = Math.min((pageW - margin * 2) / pg.width, (pageH - margin * 2) / pg.height);
-                const w = Math.round(pg.width * scale), h = Math.round(pg.height * scale);
-                const x = Math.round((pageW - w) / 2), y = Math.round((pageH - h) / 2);
-                obj(pageObj, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im${i} ${imageObj} 0 R >> >> /Contents ${contentObj} 0 R >>`);
-                const content = `q ${w} 0 0 ${h} ${x} ${y} cm /Im${i} Do Q`;
-                obj(contentObj, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
-                obj(imageObj, () => {
-                    push(`<< /Type /XObject /Subtype /Image /Width ${pg.width} /Height ${pg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`);
-                    push(pg.jpeg); push('\nendstream');
-                });
-            });
-            const xrefPos = length;
-            let xref = 'xref\n0 ' + (totalObjects + 1) + '\n0000000000 65535 f \n';
-            for (let i = 1; i <= totalObjects; i++) xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-            push(xref + 'trailer\n<< /Size ' + (totalObjects + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF');
-            return new Blob(chunks, { type: 'application/pdf' });
-        }
-        async function handleScanFiles(files) {
-            hideToast();
-            const images = files.filter(f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name));
-            if (!images.length) { showToast('請選擇照片檔案。'); return; }
-            const target = document.getElementById('scan-output-select').value;
-            outputFileName = '掃描文件.' + (target === 'docx' ? 'docx' : 'pdf');
-            document.getElementById('selected-file-icon').className = 'w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center bg-blue-100 text-blue-600';
-            document.getElementById('selected-file-icon').innerHTML = '<i class="fa-solid fa-camera text-lg"></i>';
-            document.getElementById('selected-file-name').textContent = images.length === 1 ? images[0].name : `已選擇 ${images.length} 張照片`;
-            document.getElementById('selected-file-size').textContent = formatBytes(images.reduce((a, f) => a + f.size, 0));
-            dropZone.classList.add('hidden');
-            processArea.classList.remove('hidden');
-            resultArea.classList.add('hidden');
-            nativePrintBtn.classList.add('hidden');
-            clearPreview(); cleanedHtmlForPrint = '';
-            updateBackButtonState();
-            try {
-                const canvases = [];
-                for (let i = 0; i < images.length; i++) {
-                    updateProgress(10 + Math.round(i / images.length * 50), `正在處理第 ${i + 1} / ${images.length} 張照片...`);
-                    canvases.push(await decodeScanImage(images[i]));
-                }
-                if (target === 'docx') {
-                    if (typeof window.docx === 'undefined') throw new Error('Word 模組尚未載入完成，請重新整理頁面');
-                    const { Document, Packer, Paragraph, ImageRun, PageBreak } = window.docx;
-                    const children = [];
-                    canvases.forEach((canvas, i) => {
-                        const scale = Math.min(580 / canvas.width, 760 / canvas.height);
-                        children.push(new Paragraph({ children: [new ImageRun({
-                            data: canvasBytes(canvas, 'image/png'),
-                            transformation: { width: Math.round(canvas.width * scale), height: Math.round(canvas.height * scale) }
-                        })] }));
-                        if (i < canvases.length - 1) children.push(new Paragraph({ children: [new PageBreak()] }));
-                    });
-                    convertedBlob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
-                } else {
-                    convertedBlob = buildScanPdf(canvases.map(c => ({ width: c.width, height: c.height, jpeg: canvasBytes(c, 'image/jpeg', 0.9) })));
-                }
-                updateProgress(100, '轉換完成！');
-                await showSuccessResult(`已將 ${images.length} 張照片轉成 ${outputFileName}`);
-            } catch (err) {
-                console.error(err);
-                showToast('掃描轉換失敗：' + (err.message || '照片可能無法讀取'));
-                updateProgress(0, '轉換中止');
-            }
-        }
-
-        // ==========================================
-        // PWA 與瀏覽器書籤 LOGO 引擎 (內建熊熊帽小貓 + 支援一鍵套用自訂照片)
-        // ==========================================
-        const LOGO_STORAGE_KEY = 'yhn_toolbox_custom_logo_v1';
-        let deferredPwaPrompt = null;
-
-        function getDefaultCatLogoSvgDataUrl() {
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-                <defs>
-                    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
-                        <stop offset="0%" stop-color="#a88b73"/>
-                        <stop offset="100%" stop-color="#6e5644"/>
-                    </radialGradient>
-                </defs>
-                <rect width="512" height="512" rx="110" fill="url(#bg)"/>
-                <text x="215" y="75" fill="#ffffff" font-family="Comic Sans MS, sans-serif" font-size="44" font-weight="bold" transform="rotate(-12 215 75)">?</text>
-                <text x="258" y="68" fill="#ffffff" font-family="Comic Sans MS, sans-serif" font-size="44" font-weight="bold" transform="rotate(10 258 68)">?</text>
-                <path d="M58 175 L82 182 L64 202 L90 212 L72 232" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M454 205 L430 212 L448 232 L422 242 L440 262" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                <line x1="48" y1="285" x2="82" y2="292" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-                <line x1="45" y1="312" x2="80" y2="312" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-                <line x1="464" y1="295" x2="430" y2="302" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-                <line x1="467" y1="322" x2="432" y2="322" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
-                <circle cx="135" cy="148" r="54" fill="#f3dfc1" stroke="#e2c59b" stroke-width="8"/>
-                <circle cx="135" cy="148" r="28" fill="#e6a89c"/>
-                <circle cx="377" cy="148" r="54" fill="#f3dfc1" stroke="#e2c59b" stroke-width="8"/>
-                <circle cx="377" cy="148" r="28" fill="#e6a89c"/>
-                <path d="M128 512 C128 380 384 380 384 512 Z" fill="#d9b282"/>
-                <circle cx="256" cy="272" r="168" fill="#f6e4c8" stroke="#e2c59b" stroke-width="10"/>
-                <circle cx="256" cy="285" r="134" fill="#e5c191"/>
-                <path d="M236 160 L242 192 M256 155 L256 196 M276 160 L270 192" stroke="#8c6239" stroke-width="8" stroke-linecap="round"/>
-                <circle cx="212" cy="116" r="8" fill="#3e2723"/>
-                <circle cx="300" cy="116" r="8" fill="#3e2723"/>
-                <ellipse cx="256" cy="114" rx="12" ry="8" fill="#4e342e"/>
-                <path d="M242 126 Q256 136 270 126" stroke="#4e342e" stroke-width="5" fill="none" stroke-linecap="round"/>
-                <circle cx="204" cy="252" r="34" fill="#ffffff"/>
-                <circle cx="206" cy="254" r="26" fill="#1a1a1a"/>
-                <circle cx="196" cy="242" r="8" fill="#ffffff"/>
-                <circle cx="308" cy="252" r="34" fill="#ffffff"/>
-                <circle cx="302" cy="248" r="24" fill="#1a1a1a"/>
-                <circle cx="294" cy="238" r="7" fill="#ffffff"/>
-                <polygon points="246,288 266,288 256,300" fill="#d97b74"/>
-                <path d="M222 315 Q256 296 290 315 Q288 378 256 378 Q224 378 222 315 Z" fill="#6b2727"/>
-                <path d="M238 326 L274 326 L274 376 C274 394 238 394 238 376 Z" fill="#f27983"/>
-                <line x1="256" y1="330" x2="256" y2="372" stroke="#d95b66" stroke-width="4" stroke-linecap="round"/>
-                <rect x="115" y="268" width="66" height="175" rx="33" fill="#deb887" stroke="#c49a6c" stroke-width="5"/>
-                <rect x="331" y="268" width="66" height="175" rx="33" fill="#deb887" stroke="#c49a6c" stroke-width="5"/>
-            </svg>`;
-            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-        }
-
-        function renderToPngDataUrl(imgSrc, size) {
-            return new Promise((resolve) => {
-                const img = new Image();
-                img.crossOrigin = 'anonymous';
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = size;
-                    canvas.height = size;
-                    const ctx = canvas.getContext('2d');
-                    const minSide = Math.min(img.width, img.height);
-                    const sx = (img.width - minSide) / 2;
-                    const sy = (img.height - minSide) / 2;
-                    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-                    resolve(canvas.toDataURL('image/png'));
-                };
-                img.onerror = () => resolve(imgSrc);
-                img.src = imgSrc;
-            });
-        }
-
-        async function applyAppLogoAndPwa(sourceDataUrl) {
-            const headerLogo = document.getElementById('header-logo-img');
-            if (headerLogo) headerLogo.src = sourceDataUrl;
-
-            const icon192 = await renderToPngDataUrl(sourceDataUrl, 192);
-            const icon512 = await renderToPngDataUrl(sourceDataUrl, 512);
-
-            const faviconEl = document.getElementById('dynamic-favicon');
-            if (faviconEl) faviconEl.href = icon192;
-
-            const appleIconEl = document.getElementById('dynamic-apple-icon');
-            if (appleIconEl) appleIconEl.href = icon192;
-
-            const manifestObj = {
-                name: "隨身文件轉換箱 - 免費本機轉檔工具",
-                short_name: "隨身轉換箱",
-                description: "100% 免費本機安全文件轉換工具箱（PDF轉Word / Excel / HTML / XML / CSV / PPTX）",
-                start_url: location.href.split('#')[0],
-                display: "standalone",
-                background_color: "#f8fafc",
-                theme_color: "#2563eb",
-                icons: [
-                    { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-                    { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-                ]
-            };
-            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-            const manifestUrl = URL.createObjectURL(manifestBlob);
-            const manifestEl = document.getElementById('dynamic-manifest');
-            if (manifestEl) manifestEl.href = manifestUrl;
-        }
-
-        document.getElementById('custom-logo-input').addEventListener('change', async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async (ev) => {
-                const compressed512 = await renderToPngDataUrl(ev.target.result, 512);
-                try {
-                    localStorage.setItem(LOGO_STORAGE_KEY, compressed512);
-                } catch (err) {
-                    console.warn('LocalStorage 容量限制，僅套用於本次工作階段');
-                }
-                await applyAppLogoAndPwa(compressed512);
-            };
-            reader.readAsDataURL(file);
-        });
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPwaPrompt = e;
-            const installBtn = document.getElementById('pwa-install-btn');
-            if (installBtn) installBtn.classList.remove('hidden');
-        });
-
-        async function triggerPwaInstall() {
-            if (!deferredPwaPrompt) return;
-            deferredPwaPrompt.prompt();
-            const { outcome } = await deferredPwaPrompt.userChoice;
-            if (outcome === 'accepted') {
-                document.getElementById('pwa-install-btn').classList.add('hidden');
-            }
-            deferredPwaPrompt = null;
-        }
-
-        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            const swCode = `
-                self.addEventListener('install', (e) => self.skipWaiting());
-                self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-                self.addEventListener('fetch', (e) => {
-                    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-                });
-            `;
-            const swBlob = new Blob([swCode], { type: 'application/javascript' });
-            const swUrl = URL.createObjectURL(swBlob);
-            navigator.serviceWorker.register(swUrl).catch(() => {});
-        }
-
-        (function initLogoAndPwa() {
-            const savedLogo = localStorage.getItem(LOGO_STORAGE_KEY);
-            applyAppLogoAndPwa(savedLogo || getDefaultCatLogoSvgDataUrl());
-        })();
-    </script>
-    <div id="print-area" class="print-doc"></div>
+<body>
+<nav class="nav" aria-label="工具分類">
+  <div class="wrap nav-in">
+    <span class="brand">
+      <button type="button" class="logo-btn" id="logoBtn" title="點擊更換圖示" aria-label="更換圖示圖片"><img id="headerLogoImg" alt="隨身文件轉換箱圖示"></button>
+      <span class="brand-name">隨身文件轉換箱</span>
+      <button type="button" class="btn-swap" id="swapIconBtn" title="上傳自己的圖片作為分頁與書籤圖示">換圖示</button>
+      <button type="button" class="btn-restore" id="restoreIconBtn" hidden>還原預設</button>
+      <input type="file" id="customLogoInput" accept="image/*" hidden>
+    </span>
+    <a class="pill" href="#work" data-nav="work">開始轉檔</a>
+    <a class="pill" href="#g-doc" data-nav="g-doc">文件轉換</a>
+    <a class="pill" href="#g-pdf" data-nav="g-pdf">PDF 處理</a>
+    <a class="pill" href="#g-sheet" data-nav="g-sheet">試算表</a>
+    <a class="pill" href="#g-scan" data-nav="g-scan">掃描整理</a>
+    <a class="pill" href="#faq" data-nav="faq">常見問題</a>
+  </div>
+  <div class="wrap"><p class="logo-note" id="logoNote" role="status" aria-live="polite" hidden></p></div>
+</nav>
+<script>
+/* 換圖示：還原原工具箱功能。圖片只存這台裝置的瀏覽器（localStorage），不上傳；
+   同步更新分頁 favicon 與 apple-touch-icon。儲存鍵沿用原站，推回原網址時舊圖自動帶回。 */
+(function(){
+"use strict";
+var KEY="yhn_toolbox_custom_logo_v1";
+var img=document.getElementById("headerLogoImg"),input=document.getElementById("customLogoInput"),
+    swapBtn=document.getElementById("swapIconBtn"),restoreBtn=document.getElementById("restoreIconBtn"),
+    note=document.getElementById("logoNote");
+function defaultLogo(){
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+    +'<defs><radialGradient id="bg" cx="50%" cy="45%" r="65%"><stop offset="0%" stop-color="#a88b73"/><stop offset="100%" stop-color="#6e5644"/></radialGradient></defs>'
+    +'<rect width="512" height="512" rx="110" fill="url(#bg)"/>'
+    +'<text x="215" y="75" fill="#ffffff" font-family="Comic Sans MS, sans-serif" font-size="44" font-weight="bold" transform="rotate(-12 215 75)">?</text>'
+    +'<text x="258" y="68" fill="#ffffff" font-family="Comic Sans MS, sans-serif" font-size="44" font-weight="bold" transform="rotate(10 258 68)">?</text>'
+    +'<path d="M58 175 L82 182 L64 202 L90 212 L72 232" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    +'<path d="M454 205 L430 212 L448 232 L422 242 L440 262" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    +'<line x1="48" y1="285" x2="82" y2="292" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
+    +'<line x1="45" y1="312" x2="80" y2="312" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
+    +'<line x1="464" y1="295" x2="430" y2="302" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
+    +'<line x1="467" y1="322" x2="432" y2="322" stroke="#fff" stroke-width="8" stroke-linecap="round"/>'
+    +'<circle cx="135" cy="148" r="54" fill="#f3dfc1" stroke="#e2c59b" stroke-width="8"/><circle cx="135" cy="148" r="28" fill="#e6a89c"/>'
+    +'<circle cx="377" cy="148" r="54" fill="#f3dfc1" stroke="#e2c59b" stroke-width="8"/><circle cx="377" cy="148" r="28" fill="#e6a89c"/>'
+    +'<path d="M128 512 C128 380 384 380 384 512 Z" fill="#d9b282"/>'
+    +'<circle cx="256" cy="272" r="168" fill="#f6e4c8" stroke="#e2c59b" stroke-width="10"/><circle cx="256" cy="285" r="134" fill="#e5c191"/>'
+    +'<path d="M236 160 L242 192 M256 155 L256 196 M276 160 L270 192" stroke="#8c6239" stroke-width="8" stroke-linecap="round"/>'
+    +'<circle cx="212" cy="116" r="8" fill="#3e2723"/><circle cx="300" cy="116" r="8" fill="#3e2723"/>'
+    +'<ellipse cx="256" cy="114" rx="12" ry="8" fill="#4e342e"/><path d="M242 126 Q256 136 270 126" stroke="#4e342e" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    +'<circle cx="204" cy="252" r="34" fill="#ffffff"/><circle cx="206" cy="254" r="26" fill="#1a1a1a"/><circle cx="196" cy="242" r="8" fill="#ffffff"/>'
+    +'<circle cx="308" cy="252" r="34" fill="#ffffff"/><circle cx="302" cy="248" r="24" fill="#1a1a1a"/><circle cx="294" cy="238" r="7" fill="#ffffff"/>'
+    +'<polygon points="246,288 266,288 256,300" fill="#d97b74"/>'
+    +'<path d="M222 315 Q256 296 290 315 Q288 378 256 378 Q224 378 222 315 Z" fill="#6b2727"/>'
+    +'<path d="M238 326 L274 326 L274 376 C274 394 238 394 238 376 Z" fill="#f27983"/>'
+    +'<line x1="256" y1="330" x2="256" y2="372" stroke="#d95b66" stroke-width="4" stroke-linecap="round"/>'
+    +'<rect x="115" y="268" width="66" height="175" rx="33" fill="#deb887" stroke="#c49a6c" stroke-width="5"/>'
+    +'<rect x="331" y="268" width="66" height="175" rx="33" fill="#deb887" stroke="#c49a6c" stroke-width="5"/></svg>';
+  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
+function renderPng(src,size){
+  return new Promise(function(resolve){
+    var i=new Image();
+    i.onload=function(){
+      var c=document.createElement("canvas");c.width=size;c.height=size;
+      var m=Math.min(i.width,i.height);
+      c.getContext("2d").drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,size,size);
+      resolve(c.toDataURL("image/png"));
+    };
+    i.onerror=function(){resolve(null);};
+    i.src=src;
+  });
+}
+function showNote(msg){note.textContent=msg;note.hidden=false;}
+function apply(src,isCustom){
+  img.src=src;restoreBtn.hidden=!isCustom;
+  renderPng(src,192).then(function(png){
+    var href=png||src;
+    document.getElementById("dynamicFavicon").href=href;
+    document.getElementById("dynamicAppleIcon").href=href;
+  });
+}
+var saved=null;
+try{saved=localStorage.getItem(KEY);}catch(e){}
+apply(saved||defaultLogo(),!!saved);
+function pick(){input.click();}
+swapBtn.addEventListener("click",pick);
+document.getElementById("logoBtn").addEventListener("click",pick);
+input.addEventListener("change",function(){
+  var f=input.files&&input.files[0];input.value="";
+  if(!f)return;
+  if(f.type&&f.type.indexOf("image/")!==0){showNote("這不是圖片檔，請選一張圖片再換。");return;}
+  var r=new FileReader();
+  r.onload=function(){
+    renderPng(r.result,512).then(function(png){
+      if(!png){showNote("這張圖片讀不出來，換一張 JPG 或 PNG 再試（HEIC 有些瀏覽器不支援）。");return;}
+      var stored=true;
+      try{localStorage.setItem(KEY,png);}catch(e){stored=false;}
+      apply(png,true);
+      showNote(stored
+        ?"圖示換好了，只存在這台裝置的瀏覽器裡、不上傳，重新整理也會保留。分頁圖示已同步；電腦書籤若還是舊圖，是瀏覽器快取，請刪除舊書籤後重新加入才會更新。"
+        :"圖示已換上，但這台瀏覽器存不下（容量不足或隱私模式），重新整理後會回到預設圖。分頁圖示已同步；電腦書籤若還是舊圖，請刪除舊書籤後重新加入。");
+    });
+  };
+  r.onerror=function(){showNote("讀取圖片失敗，請再選一次。");};
+  r.readAsDataURL(f);
+});
+restoreBtn.addEventListener("click",function(){
+  try{localStorage.removeItem(KEY);}catch(e){}
+  apply(defaultLogo(),false);
+  showNote("已還原預設圖示。分頁圖示已同步；電腦書籤若還是舊圖，是瀏覽器快取，請刪除舊書籤後重新加入才會更新。");
+});
+})();
+</script>
+
+<header class="wrap hero">
+  <div>
+    <p class="eyebrow">免費文件轉換 · 12 項轉換工具＋拍照掃描，一次攤開</p>
+    <h1>檔案丟進來，<br>轉好就下載。</h1>
+    <p class="lede">PDF、Word、Excel、CSV、HTML 報表互轉，還能拍照掃描。所有運算都在你這台裝置的瀏覽器裡完成，檔案不離開你的手。</p>
+    <ul class="trust">
+      <li>✓ 本機處理</li><li>✓ 不上傳檔案</li><li>✓ 免登入</li><li>✓ 完全免費</li>
+    </ul>
+    <p class="hero-note">最常用的是 PDF 轉 Word，轉檔區已經幫你選好；要換工具，往下點一張卡就會跳回轉檔區。</p>
+  </div>
+
+  <div class="work" id="work">
+    <div class="work-head"><h2 id="toolTitle">PDF 轉 Word</h2><span class="fmt" id="toolFmt">.pdf → .docx</span></div>
+    <p class="work-desc" id="toolDesc"></p>
+    <div class="drop" id="drop">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <strong>把檔案拖到這裡</strong>
+      <span id="dropHint">或點下面按鈕選檔</span><br>
+      <button type="button" id="pickBtn">選擇檔案</button>
+      <input type="file" id="fileInput" hidden>
+    </div>
+    <ul class="files" id="fileList"></ul>
+    <div class="opts" id="opts"></div>
+    <div class="actions">
+      <button type="button" class="btn-primary" id="convertBtn" disabled>開始轉換</button>
+      <button type="button" class="btn-ghost" id="clearBtn">清除</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="results" id="results"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="block" id="tools">
+    <div class="sec-head"><h2>全部工具</h2><p>點一張卡，自動回到上方轉檔區</p></div>
+    <input class="search" id="search" type="search" placeholder="搜尋工具，例如：合併、CSV、掃描" aria-label="搜尋工具">
+    <div id="groups"></div>
+    <p class="empty" id="noResult">找不到符合的工具，換個關鍵字試試。</p>
+  </section>
+
+  <section class="block" aria-label="使用方式">
+    <div class="sec-head"><h2>三步驟完成</h2></div>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><b>選工具</b><p>從上方分類點你要的轉換，轉檔區會自動換好格式。</p></div>
+      <div class="step"><span class="n">2</span><b>放檔案</b><p>拖放或選檔都可以，檔案只留在你的瀏覽器記憶體裡。</p></div>
+      <div class="step"><span class="n">3</span><b>下載結果</b><p>轉好立刻出現下載連結，存到手機或電腦就能用。</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="faq">
+    <div class="sec-head"><h2>常見問題</h2></div>
+    <div class="faq">
+      <details><summary>為什麼免費？檔案會被上傳嗎？</summary><p>不會。轉檔用的是你裝置瀏覽器自己的運算能力，檔案不經過網路、不存到任何雲端，所以也不需要收費或登入。唯一的例外是第一次用 OCR 辨識時，需要連網下載辨識模型，檔案本身一樣不外傳。</p></details>
+      <details><summary>換圖示後，電腦書籤為什麼還是舊圖？</summary><p>點標題旁的「換圖示」（或直接點圖）就能換成自己的圖片，只存在這台裝置的瀏覽器裡、不上傳，重新整理也會保留，也能還原預設圖。分頁圖示會立刻同步；但電腦書籤的圖示由瀏覽器快取，不會即時更新，請刪除舊書籤後重新加入。換一台裝置要重新換一次，因為圖片沒有上傳到任何地方。</p></details>
+      <details><summary>掃描或拍照的 PDF，也能轉成 Word 嗎？</summary><p>可以。文字型 PDF 會直接抽出可編輯段落；如果是純掃描圖片、沒有文字層，會自動用 OCR 辨識繁體中文加英文，再組成可編輯的 Word。辨識品質取決於影像清晰度，歪斜或太暗的頁面可能會有錯字，建議轉完檢查一次。</p></details>
+      <details><summary>系統匯出的 HTML 報表能轉 PDF 嗎？</summary><p>可以。轉換前會先淨化：移除連不到的內網資源與破圖、把勾選框換成清楚的 ☑／☐ 符號、補齊表格框線，再輸出成整潔的 PDF。</p></details>
+      <details><summary>手機下載的檔案存在哪裡？</summary><p>iPhone 打開內建「檔案」App，到「下載項目」找；Android 打開「Files」或「下載管理員」就能看到剛轉好的檔案。</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>隨身文件轉換箱 · 純前端本機運算，支援 iOS Safari / Android Chrome / 電腦瀏覽器</span>
+    <a href="https://clockoutboss-crypto.github.io/worktwohend/" target="_blank" rel="noopener">開啟現行版工具箱 ↗</a>
+  </div>
+</footer>
+
+<div id="renderHost" aria-hidden="true"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
+<script>
+"use strict";
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const $=id=>document.getElementById(id);
+const ICONS={
+ doc:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+ pdf:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 17v-5h2a1.8 1.8 0 0 1 0 3.6h-2"/>',
+ sheet:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
+ img:'<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4 3 3 3-2 3 3"/>',
+ merge:'<path d="M8 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h3M16 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3"/><path d="m10 9 2 3-2 3M14 9l-2 3 2 3"/>',
+ split:'<circle cx="6" cy="7" r="2.4"/><circle cx="6" cy="17" r="2.4"/><path d="M8 8.5 20 19M8 15.5 20 5"/>',
+ zip:'<path d="M7 3h10v18H7z"/><path d="M12 3v3m0 3v3m0 3v3"/>',
+ scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
+ code:'<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+ txt:'<path d="M5 5h14M12 5v14M9 19h6"/>'
+};
+const GROUPS=[
+ {id:"g-doc",name:"文件轉換",desc:"Word、PDF、HTML 之間互轉，報表也能淨化輸出。",tools:[
+  {id:"pdf-word",icon:"doc",name:"PDF 轉 Word",fmt:".pdf → .docx",accept:".pdf,application/pdf",desc:"抽出可編輯段落組成 Word；掃描檔沒有文字層時，自動 OCR 辨識繁中＋英文。",card:"可編輯段落，掃描檔自動 OCR"},
+  {id:"word-pdf",icon:"pdf",name:"Word 轉 PDF",fmt:".docx → .pdf",accept:".docx",desc:"把 Word 文件排版輸出成 PDF，方便傳閱與列印。",card:"排版輸出，傳閱不跑版"},
+  {id:"html-pdf",icon:"code",name:"HTML 報表轉 PDF",fmt:".html → .pdf",accept:".html,.htm",desc:"先淨化內網破圖與勾選框、補齊表格框線，再輸出整潔 PDF。",card:"系統報表淨化後輸出"},
+  {id:"docx-txt",icon:"txt",name:"DOCX 轉 TXT",fmt:".docx → .txt",accept:".docx",desc:"只抽純文字，適合貼到其他系統或做資料整理。",card:"純文字抽出，乾淨好貼上"}
+ ]},
+ {id:"g-pdf",name:"PDF 處理",desc:"合併、分割、壓縮、和圖片互轉，都在本機完成。",tools:[
+  {id:"pdf-images",icon:"img",name:"PDF 轉圖片",fmt:".pdf → .png",accept:".pdf,application/pdf",desc:"每一頁輸出成一張 PNG，多頁會打包成 ZIP 下載。",card:"逐頁 PNG，多頁打包 ZIP"},
+  {id:"images-pdf",icon:"img",name:"圖片轉 PDF",fmt:"圖片 → .pdf",accept:"image/*",multiple:true,desc:"多張圖片依選取順序合成一份 PDF，一張一頁。",card:"多張圖片合成一份 PDF"},
+  {id:"pdf-merge",icon:"merge",name:"PDF 合併",fmt:"多份 .pdf → .pdf",accept:".pdf,application/pdf",multiple:true,desc:"選兩份以上 PDF，依選取順序併成一份。",card:"多份併一份，順序照選取"},
+  {id:"pdf-split",icon:"split",name:"PDF 分割",fmt:".pdf → .pdf / .zip",accept:".pdf,application/pdf",desc:"指定頁碼範圍抽出成一份；留空則逐頁拆開打包 ZIP。",card:"抽指定頁，或逐頁拆開"},
+  {id:"pdf-compress",icon:"zip",name:"PDF 壓縮",fmt:".pdf → .pdf",accept:".pdf,application/pdf",desc:"把頁面重新編碼縮小檔案。注意：文字會變成圖片、無法再選取複製。",card:"縮小檔案，適合寄送上傳"}
+ ]},
+ {id:"g-sheet",name:"試算表",desc:"Excel 與 CSV 互轉，或直接輸出成 PDF 表格。",tools:[
+  {id:"xlsx-csv",icon:"sheet",name:"XLSX 轉 CSV",fmt:".xlsx → .csv",accept:".xlsx,.xls",desc:"每個工作表輸出一個 CSV，多表會打包成 ZIP。",card:"逐表輸出 CSV"},
+  {id:"csv-xlsx",icon:"sheet",name:"CSV 轉 XLSX",fmt:".csv → .xlsx",accept:".csv,text/csv",desc:"把 CSV 包成 Excel 檔，中文以 UTF-8 正確讀取。",card:"CSV 包成 Excel 檔"},
+  {id:"excel-pdf",icon:"sheet",name:"Excel 轉 PDF",fmt:".xlsx → .pdf",accept:".xlsx,.xls",desc:"把第一個工作表排成表格輸出 PDF。",card:"工作表輸出成 PDF 表格"}
+ ]},
+ {id:"g-scan",name:"掃描整理",desc:"拍照或匯入照片，整理成 PDF，或 OCR 成可編輯文字。",tools:[
+  {id:"scan",icon:"scan",name:"拍照掃描／匯入照片",fmt:"照片 → .pdf / .docx / .txt",accept:"image/*",multiple:true,capture:true,desc:"拍文件或匯入多張照片，輸出 PDF；也能 OCR 辨識繁中＋英文成 Word 或純文字。",card:"拍照成 PDF，或 OCR 成文字"}
+ ]}
+];
+const TOOLS={}; GROUPS.forEach(g=>g.tools.forEach(t=>TOOLS[t.id]=t));
+let current=TOOLS["pdf-word"], files=[], busy=false;
+
+/* render tool cards */
+const groupsEl=$("groups");
+GROUPS.forEach(g=>{
+  const sec=document.createElement("div"); sec.className="group"; sec.id=g.id;
+  sec.innerHTML='<h3>'+g.name+'</h3><p class="gdesc">'+g.desc+'</p>';
+  const grid=document.createElement("div"); grid.className="grid";
+  g.tools.forEach(t=>{
+    const b=document.createElement("button"); b.type="button"; b.className="tool";
+    b.dataset.tool=t.id; b.dataset.search=(t.name+" "+t.card+" "+t.fmt+" "+g.name).toLowerCase();
+    b.setAttribute("aria-pressed", t.id===current.id?"true":"false");
+    b.innerHTML='<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[t.icon]+'</svg></span><b>'+t.name+'</b><small>'+t.card+'</small><span class="tag">本機處理</span>';
+    b.addEventListener("click",()=>selectTool(t.id,true));
+    grid.appendChild(b);
+  });
+  sec.appendChild(grid); groupsEl.appendChild(sec);
+});
+$("search").addEventListener("input",e=>{
+  const q=e.target.value.trim().toLowerCase(); let any=false;
+  document.querySelectorAll(".group").forEach(g=>{
+    let vis=0;
+    g.querySelectorAll(".tool").forEach(c=>{const show=!q||c.dataset.search.includes(q);c.style.display=show?"":"none";if(show)vis++;});
+    g.style.display=vis?"":"none"; if(vis)any=true;
+  });
+  $("noResult").style.display=any?"none":"block";
+});
+
+/* nav active state */
+const navLinks=document.querySelectorAll("[data-nav]");
+const io=new IntersectionObserver(es=>{
+  es.forEach(en=>{ if(en.isIntersecting) navLinks.forEach(a=>a.setAttribute("aria-current",a.dataset.nav===en.target.id?"true":"false")); });
+},{rootMargin:"-30% 0px -55% 0px"});
+["work","g-doc","g-pdf","g-sheet","g-scan","faq"].forEach(id=>{const el=$(id); if(el)io.observe(el);});
+
+/* workspace */
+function setStatus(kind,msg){const s=$("status");s.className="status show "+kind;s.textContent=msg;}
+function clearStatus(){const s=$("status");s.className="status";s.textContent="";}
+function fmtSize(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(2)+" MB";}
+function baseName(n){return n.replace(/\.[^.]+$/,"")||"output";}
+
+function renderOpts(){
+  const o=$("opts"); o.innerHTML="";
+  if(current.id==="pdf-split"){
+    o.innerHTML='<label>要抽出的頁碼 <span class="hint">例如 1-3,5；留空＝逐頁拆開打包 ZIP</span><input type="text" id="optRange" inputmode="numeric" placeholder="留空逐頁拆開"></label>';
+  }else if(current.id==="pdf-compress"){
+    o.innerHTML='<label>壓縮品質 <span class="hint" id="qHint">中（建議）</span><input type="range" id="optQuality" min="1" max="3" step="1" value="2"></label>';
+    $("optQuality").addEventListener("input",e=>{$("qHint").textContent=["","高品質（檔案較大）","中（建議）","最小檔案（畫質較低）"][e.target.value];});
+  }else if(current.id==="pdf-images"){
+    o.innerHTML='<label>圖片清晰度<select id="optScale"><option value="1.5">一般（150 dpi 左右）</option><option value="2.5" selected>清晰（建議）</option><option value="3.5">高解析（檔案較大）</option></select></label>';
+  }else if(current.id==="scan"){
+    o.innerHTML='<label>掃描輸出<select id="optScanOut"><option value="pdf" selected>PDF（照片整理成文件）</option><option value="docx">Word（OCR 辨識成可編輯文字）</option><option value="txt">純文字 TXT（OCR 辨識）</option></select></label>';
+  }else if(current.id==="pdf-word"){
+    o.innerHTML='<label>Word 輸出方式<select id="optWordMode"><option value="auto" selected>自動（文字型抽段落，掃描檔 OCR）</option><option value="ocr">強制 OCR 辨識每一頁</option></select></label>';
+  }
+}
+function renderFiles(){
+  const ul=$("fileList"); ul.innerHTML="";
+  files.forEach((f,i)=>{
+    const li=document.createElement("li");
+    li.innerHTML='<span class="nm"></span><span class="sz">'+fmtSize(f.size)+'</span>';
+    li.querySelector(".nm").textContent=f.name;
+    const rm=document.createElement("button"); rm.type="button"; rm.textContent="移除"; rm.setAttribute("aria-label","移除 "+f.name);
+    rm.addEventListener("click",()=>{files.splice(i,1);renderFiles();});
+    li.appendChild(rm); ul.appendChild(li);
+  });
+  $("convertBtn").disabled=!files.length||busy;
+  $("convertBtn").textContent=files.length?("開始轉換（"+files.length+" 個檔案）"):"開始轉換";
+}
+function selectTool(id,scroll){
+  current=TOOLS[id]; files=[]; $("results").innerHTML=""; clearStatus();
+  $("toolTitle").textContent=current.name;
+  $("toolFmt").textContent=current.fmt;
+  $("toolDesc").textContent=current.desc;
+  $("dropHint").textContent=current.multiple?"可一次選多個檔案，或點下面按鈕選檔":"或點下面按鈕選檔";
+  const inp=$("fileInput"); inp.accept=current.accept; inp.multiple=!!current.multiple;
+  if(current.capture) inp.setAttribute("capture","environment"); else inp.removeAttribute("capture");
+  document.querySelectorAll(".tool").forEach(c=>c.setAttribute("aria-pressed",c.dataset.tool===id?"true":"false"));
+  renderOpts(); renderFiles();
+  if(scroll) $("work").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function addFiles(list){
+  const arr=[...list]; if(!arr.length)return;
+  files=current.multiple?files.concat(arr):[arr[0]];
+  $("results").innerHTML=""; clearStatus(); renderFiles();
+}
+$("pickBtn").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",e=>{addFiles(e.target.files);e.target.value="";});
+const drop=$("drop");
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+$("clearBtn").addEventListener("click",()=>{files=[];$("results").innerHTML="";clearStatus();renderFiles();});
+
+function addResult(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  a.innerHTML='<span></span><span>下載 '+fmtSize(blob.size)+' ↓</span>';
+  a.firstChild.textContent=name;
+  $("results").appendChild(a);
+}
+const progress=m=>setStatus("info",m);
+
+/* ---------- conversion helpers ---------- */
+async function pdfDoc(file){return pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;}
+async function renderPage(pdf,p,scale){
+  const page=await pdf.getPage(p), vp=page.getViewport({scale});
+  const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+  await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+  return c;
+}
+const canvasBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type,q));
+async function ocrCanvas(canvas,label){
+  progress(label+" OCR 辨識中（繁中＋英文，第一次需下載模型，請稍候）…");
+  const {data}=await Tesseract.recognize(canvas,"chi_tra+eng");
+  return data.text.trim();
+}
+async function makeDocx(paragraphs,name){
+  const {Document,Packer,Paragraph,TextRun}=docx;
+  const doc=new Document({sections:[{children:paragraphs.map(t=>new Paragraph({children:[new TextRun(t)],spacing:{after:160}}))}]});
+  addResult(await Packer.toBlob(doc),name);
+}
+function sanitizeHtml(html){
+  const doc=new DOMParser().parseFromString(html,"text/html");
+  doc.querySelectorAll("script,style,iframe,object,embed,link,meta,base,form,svg,math,video,audio,source").forEach(n=>n.remove());
+  doc.querySelectorAll("*").forEach(n=>{
+    [...n.attributes].forEach(a=>{
+      const k=a.name.toLowerCase(),v=a.value.trim().toLowerCase();
+      if(k.startsWith("on")||((k==="href"||k==="src"||k==="xlink:href")&&(v.startsWith("javascript:")||v.startsWith("vbscript:")))||(k==="style"&&/url\s*\(|expression/.test(v))) n.removeAttribute(a.name);
+    });
+  });
+  doc.querySelectorAll("img").forEach(n=>{if(!/^data:image\//.test(n.getAttribute("src")||""))n.remove();});
+  return doc.body.innerHTML;
+}
+async function htmlToPdf(html,name){
+  const host=$("renderHost"); host.innerHTML=sanitizeHtml(html);
+  progress("排版輸出 PDF 中…");
+  const canvas=await html2canvas(host,{scale:2,backgroundColor:"#ffffff",logging:false});
+  host.innerHTML="";
+  const {jsPDF}=window.jspdf, pdf=new jsPDF("p","mm","a4");
+  const pw=210,ph=297,imgH=canvas.height*pw/canvas.width;
+  let left=imgH,pos=0;
+  pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,pos,pw,imgH); left-=ph;
+  while(left>0){pos-=ph;pdf.addPage();pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,pos,pw,imgH);left-=ph;}
+  addResult(pdf.output("blob"),name);
+}
+async function imagesToPdfBytes(list){
+  const {PDFDocument}=PDFLib, out=await PDFDocument.create();
+  for(const f of list){
+    let bytes=await f.arrayBuffer(), img;
+    if(f.type==="image/jpeg") img=await out.embedJpg(bytes);
+    else if(f.type==="image/png") img=await out.embedPng(bytes);
+    else{ /* webp/heic-ish: redraw via canvas to jpeg */
+      const bmp=await createImageBitmap(f), c=document.createElement("canvas");
+      c.width=bmp.width;c.height=bmp.height;c.getContext("2d").drawImage(bmp,0,0);
+      img=await out.embedJpg(await (await canvasBlob(c,"image/jpeg",0.92)).arrayBuffer());
+    }
+    const page=out.addPage([595,842]), s=Math.min(595/img.width,842/img.height);
+    page.drawImage(img,{x:(595-img.width*s)/2,y:(842-img.height*s)/2,width:img.width*s,height:img.height*s});
+  }
+  return out.save();
+}
+function parseRange(str,total){
+  const pages=new Set();
+  str.split(",").forEach(part=>{
+    const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if(!m)return;
+    let a=+m[1],b=m[2]?+m[2]:a; if(a>b)[a,b]=[b,a];
+    for(let p=a;p<=b;p++) if(p>=1&&p<=total)pages.add(p);
+  });
+  return [...pages].sort((x,y)=>x-y);
+}
+
+const CONVERTERS={
+ async "pdf-word"(f){
+   const pdf=await pdfDoc(f), forceOcr=$("optWordMode").value==="ocr", paras=[];
+   for(let p=1;p<=pdf.numPages;p++){
+     progress("處理第 "+p+" / "+pdf.numPages+" 頁…");
+     let text="";
+     if(!forceOcr){
+       const tc=await (await pdf.getPage(p)).getTextContent(), lines=new Map();
+       tc.items.forEach(it=>{const y=Math.round(it.transform[5]);if(!lines.has(y))lines.set(y,[]);lines.get(y).push(it.str);});
+       text=[...lines.entries()].sort((a,b)=>b[0]-a[0]).map(([,v])=>v.join("")).join("\n").trim();
+     }
+     if(forceOcr||text.length<20) text=await ocrCanvas(await renderPage(pdf,p,2),"第 "+p+" 頁");
+     text.split(/\n+/).map(s=>s.trim()).filter(Boolean).forEach(s=>paras.push(s));
+     if(p<pdf.numPages)paras.push("");
+   }
+   if(!paras.filter(Boolean).length)throw new Error("這份 PDF 抽不到文字，OCR 也沒有辨識結果。請確認檔案不是空白或加密。");
+   await makeDocx(paras,baseName(f.name)+".docx");
+ },
+ async "word-pdf"(f){
+   const {value}=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()});
+   await htmlToPdf(value,baseName(f.name)+".pdf");
+ },
+ async "html-pdf"(f){
+   const raw=await f.text(), doc=new DOMParser().parseFromString(raw,"text/html");
+   doc.querySelectorAll("script,iframe,link,object,embed").forEach(n=>n.remove());
+   doc.querySelectorAll("img").forEach(n=>{if(!/^data:/.test(n.getAttribute("src")||""))n.remove();});
+   doc.querySelectorAll('input[type="checkbox"]').forEach(n=>n.replaceWith(document.createTextNode(n.checked?"☑ ":"☐ ")));
+   doc.querySelectorAll("input,button,select,textarea").forEach(n=>n.remove());
+   await htmlToPdf(doc.body.innerHTML,baseName(f.name)+".pdf");
+ },
+ async "docx-txt"(f){
+   const {value}=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});
+   addResult(new Blob([value],{type:"text/plain;charset=utf-8"}),baseName(f.name)+".txt");
+ },
+ async "pdf-images"(f){
+   const pdf=await pdfDoc(f), scale=parseFloat($("optScale").value);
+   if(pdf.numPages===1){addResult(await canvasBlob(await renderPage(pdf,1,scale),"image/png"),baseName(f.name)+".png");return;}
+   const zip=new JSZip();
+   for(let p=1;p<=pdf.numPages;p++){progress("輸出第 "+p+" / "+pdf.numPages+" 頁圖片…");zip.file(baseName(f.name)+"-p"+p+".png",await canvasBlob(await renderPage(pdf,p,scale),"image/png"));}
+   addResult(await zip.generateAsync({type:"blob"}),baseName(f.name)+"-圖片.zip");
+ },
+ async "images-pdf"(){
+   addResult(new Blob([await imagesToPdfBytes(files)],{type:"application/pdf"}),"圖片合成.pdf");
+ },
+ async "pdf-merge"(){
+   if(files.length<2)throw new Error("合併至少需要 2 份 PDF，請再多選一份。");
+   const {PDFDocument}=PDFLib,out=await PDFDocument.create();
+   for(let i=0;i<files.length;i++){
+     progress("合併第 "+(i+1)+" / "+files.length+" 份…");
+     const src=await PDFDocument.load(await files[i].arrayBuffer());
+     (await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));
+   }
+   addResult(new Blob([await out.save()],{type:"application/pdf"}),"合併結果.pdf");
+ },
+ async "pdf-split"(f){
+   const {PDFDocument}=PDFLib,src=await PDFDocument.load(await f.arrayBuffer()),total=src.getPageCount();
+   const range=$("optRange").value.trim();
+   if(range){
+     const pages=parseRange(range,total);
+     if(!pages.length)throw new Error("頁碼範圍看不懂或超出範圍（這份共 "+total+" 頁），例如填 1-3,5。");
+     const out=await PDFDocument.create();
+     (await out.copyPages(src,pages.map(p=>p-1))).forEach(p=>out.addPage(p));
+     addResult(new Blob([await out.save()],{type:"application/pdf"}),baseName(f.name)+"-p"+pages.join("_")+".pdf");
+   }else{
+     const zip=new JSZip();
+     for(let p=0;p<total;p++){const out=await PDFDocument.create();const[c]=await out.copyPages(src,[p]);out.addPage(c);zip.file(baseName(f.name)+"-p"+(p+1)+".pdf",await out.save());}
+     addResult(await zip.generateAsync({type:"blob"}),baseName(f.name)+"-逐頁.zip");
+   }
+ },
+ async "pdf-compress"(f){
+   const q=[0,0.85,0.68,0.5][+$("optQuality").value], sc=[0,1.8,1.4,1.1][+$("optQuality").value];
+   const pdf=await pdfDoc(f),{PDFDocument}=PDFLib,out=await PDFDocument.create();
+   for(let p=1;p<=pdf.numPages;p++){
+     progress("壓縮第 "+p+" / "+pdf.numPages+" 頁…");
+     const c=await renderPage(pdf,p,sc), img=await out.embedJpg(await (await canvasBlob(c,"image/jpeg",q)).arrayBuffer());
+     const page=out.addPage([595,842]),s=Math.min(595/img.width,842/img.height);
+     page.drawImage(img,{x:(595-img.width*s)/2,y:(842-img.height*s)/2,width:img.width*s,height:img.height*s});
+   }
+   const blob=new Blob([await out.save()],{type:"application/pdf"});
+   addResult(blob,baseName(f.name)+"-壓縮.pdf");
+   if(blob.size>=f.size)setStatus("err","提醒：這份壓完沒有變小（原 "+fmtSize(f.size)+" → "+fmtSize(blob.size)+"），可能是原本就很精簡，或裡面多是文字。原檔可能比較適合。");
+ },
+ async "xlsx-csv"(f){
+   const wb=XLSX.read(await f.arrayBuffer());
+   if(wb.SheetNames.length===1){
+     addResult(new Blob(["\ufeff"+XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]])],{type:"text/csv;charset=utf-8"}),baseName(f.name)+".csv");
+   }else{
+     const zip=new JSZip();
+     wb.SheetNames.forEach(n=>zip.file(n+".csv","\ufeff"+XLSX.utils.sheet_to_csv(wb.Sheets[n])));
+     addResult(await zip.generateAsync({type:"blob"}),baseName(f.name)+"-CSV.zip");
+   }
+ },
+ async "csv-xlsx"(f){
+   const wb=XLSX.read(await f.text(),{type:"string"});
+   addResult(new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),baseName(f.name)+".xlsx");
+ },
+ async "excel-pdf"(f){
+   const wb=XLSX.read(await f.arrayBuffer());
+   await htmlToPdf(XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]]),baseName(f.name)+".pdf");
+ },
+ async "scan"(){
+   const mode=$("optScanOut").value;
+   if(mode==="pdf"){addResult(new Blob([await imagesToPdfBytes(files)],{type:"application/pdf"}),"掃描文件.pdf");return;}
+   const paras=[];
+   for(let i=0;i<files.length;i++){
+     const bmp=await createImageBitmap(files[i]),c=document.createElement("canvas");
+     const s=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+     c.width=bmp.width*s;c.height=bmp.height*s;c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+     const text=await ocrCanvas(c,"第 "+(i+1)+" 張");
+     text.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>paras.push(x));
+     if(i<files.length-1)paras.push("");
+   }
+   if(!paras.filter(Boolean).length)throw new Error("OCR 沒有辨識到文字，請換一張更清晰、光線均勻的照片再試。");
+   if(mode==="txt")addResult(new Blob([paras.join("\n")],{type:"text/plain;charset=utf-8"}),"掃描文字.txt");
+   else await makeDocx(paras,"掃描文字.docx");
+ }
+};
+
+$("convertBtn").addEventListener("click",async()=>{
+  if(busy||!files.length)return;
+  busy=true; renderFiles(); $("results").innerHTML="";
+  try{
+    progress("轉換中，請稍候…");
+    if(current.multiple) await CONVERTERS[current.id]();
+    else for(const f of files) await CONVERTERS[current.id](f);
+    if(!$("status").classList.contains("err")) setStatus("ok","轉好了，點下面連結下載。檔案全程只在這台裝置處理。");
+  }catch(err){
+    console.error(err);
+    setStatus("err","轉換失敗："+(err&&err.message?err.message:"檔案格式可能不受支援，或檔案已損壞／加密。")+" 原檔沒有被更動。");
+  }finally{busy=false;renderFiles();}
+});
+
+selectTool("pdf-word",false);
+</script>
 </body>
 </html>
