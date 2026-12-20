@@ -51,6 +51,10 @@ h1{font-size:clamp(32px,5vw,50px);line-height:1.18;margin:0 0 14px;letter-spacin
 .hero-note{color:var(--muted);font-size:15px;margin:0}
 /* workspace */
 .work{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:24px;scroll-margin-top:84px}
+.tool-picker{display:grid;gap:8px;margin-bottom:18px}
+.tool-picker label{font-weight:800;font-size:17px}
+.tool-picker select{width:100%;min-height:54px;border:2px solid var(--accent);border-radius:12px;background:var(--surface);padding:10px 14px;font-size:17px;font-weight:700;cursor:pointer}
+.tool-picker select:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
 .work-head{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
 .work h2{margin:0;font-size:24px}
 .work .fmt{color:var(--accent);font-weight:700;background:var(--accent-soft);border-radius:999px;padding:3px 12px;font-size:14px}
@@ -88,19 +92,6 @@ section.block{padding:30px 0;scroll-margin-top:76px}
 .sec-head{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
 .sec-head h2{font-size:28px;margin:0}
 .sec-head p{color:var(--muted);margin:0}
-.search{width:100%;max-width:420px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 14px;margin:14px 0 4px}
-.group{margin-top:26px;scroll-margin-top:84px}
-.group h3{font-size:19px;margin:0 0 4px}
-.group .gdesc{color:var(--muted);margin:0 0 14px;font-size:15px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.tool{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;display:grid;gap:6px;align-content:start;transition:border-color .15s,box-shadow .15s}
-.tool:hover{border-color:var(--accent);box-shadow:var(--shadow)}
-.tool[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.tool .ic{width:42px;height:42px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
-.tool b{font-size:17px}
-.tool small{color:var(--muted);font-size:14.5px;line-height:1.5}
-.tool .tag{justify-self:start;font-size:13px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px}
-.empty{display:none;color:var(--muted);padding:18px 0}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
 .step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
 .step .n{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;display:grid;place-items:center;margin-bottom:10px}
@@ -111,19 +102,18 @@ details{background:var(--surface);border:1px solid var(--line);border-radius:var
 summary{font-weight:700;cursor:pointer;padding:14px 0;min-height:44px}
 details p{color:var(--muted);margin:0 0 16px}
 footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:15px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:space-between}
-footer a{display:inline-flex;align-items:center;min-height:44px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;justify-content:center;text-align:center}
 #renderHost{position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111;padding:40px;font-size:15px;line-height:1.6}
 #renderHost table{border-collapse:collapse;width:100%}
 #renderHost td,#renderHost th{border:1px solid #999;padding:5px 8px;word-break:break-word}
 #renderHost img{max-width:100%}
 @media (max-width:860px){
   .hero{grid-template-columns:1fr;gap:22px;padding:28px 0 22px}
-  .grid,.steps{grid-template-columns:1fr 1fr}
+  .steps{grid-template-columns:1fr 1fr}
 }
 @media (max-width:560px){
   .wrap{padding:0 16px}
-  .grid,.steps{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
   .work{padding:18px}
   .nav-in{gap:6px;padding:8px 0}
   .nav .brand{width:100%;min-height:36px}
@@ -141,12 +131,6 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
       <button type="button" class="btn-restore" id="restoreIconBtn" hidden>還原預設</button>
       <input type="file" id="customLogoInput" accept="image/*" hidden>
     </span>
-    <a class="pill" href="#work" data-nav="work">開始轉檔</a>
-    <a class="pill" href="#g-doc" data-nav="g-doc">文件轉換</a>
-    <a class="pill" href="#g-pdf" data-nav="g-pdf">PDF 處理</a>
-    <a class="pill" href="#g-sheet" data-nav="g-sheet">試算表</a>
-    <a class="pill" href="#g-scan" data-nav="g-scan">掃描整理</a>
-    <a class="pill" href="#faq" data-nav="faq">常見問題</a>
   </div>
   <div class="wrap"><p class="logo-note" id="logoNote" role="status" aria-live="polite" hidden></p></div>
 </nav>
@@ -245,16 +229,42 @@ restoreBtn.addEventListener("click",function(){
 
 <header class="wrap hero">
   <div>
-    <p class="eyebrow">免費文件轉換 · 12 項轉換工具＋拍照掃描，一次攤開</p>
+    <p class="eyebrow">免費文件轉換 · 12 項轉換工具＋拍照掃描</p>
     <h1>檔案丟進來，<br>轉好就下載。</h1>
     <p class="lede">PDF、Word、Excel、CSV、HTML 報表互轉，還能拍照掃描。所有運算都在你這台裝置的瀏覽器裡完成，檔案不離開你的手。</p>
     <ul class="trust">
       <li>✓ 本機處理</li><li>✓ 不上傳檔案</li><li>✓ 免登入</li><li>✓ 完全免費</li>
     </ul>
-    <p class="hero-note">最常用的是 PDF 轉 Word，轉檔區已經幫你選好；要換工具，往下點一張卡就會跳回轉檔區。</p>
+    <p class="hero-note">最常用的是 PDF 轉 Word，已經幫你選好；要換轉檔方式，點轉檔區最上方的下拉清單選就好，不用捲來捲去找工具。</p>
   </div>
 
   <div class="work" id="work">
+    <div class="tool-picker">
+      <label for="toolSelect">選擇要用什麼轉檔</label>
+      <select id="toolSelect" aria-label="選擇要用什麼轉檔">
+        <optgroup label="文件轉換">
+          <option value="pdf-word" selected>PDF 轉 Word（.pdf → .docx）</option>
+          <option value="word-pdf">Word 轉 PDF（.docx → .pdf）</option>
+          <option value="html-pdf">HTML 報表轉 PDF（.html → .pdf）</option>
+          <option value="docx-txt">DOCX 轉 TXT（.docx → .txt）</option>
+        </optgroup>
+        <optgroup label="PDF 處理">
+          <option value="pdf-images">PDF 轉圖片（.pdf → .png）</option>
+          <option value="images-pdf">圖片轉 PDF（圖片 → .pdf）</option>
+          <option value="pdf-merge">PDF 合併（多份 .pdf → .pdf）</option>
+          <option value="pdf-split">PDF 分割（.pdf → .pdf / .zip）</option>
+          <option value="pdf-compress">PDF 壓縮（.pdf → .pdf）</option>
+        </optgroup>
+        <optgroup label="試算表">
+          <option value="xlsx-csv">XLSX 轉 CSV（.xlsx → .csv）</option>
+          <option value="csv-xlsx">CSV 轉 XLSX（.csv → .xlsx）</option>
+          <option value="excel-pdf">Excel 轉 PDF（.xlsx → .pdf）</option>
+        </optgroup>
+        <optgroup label="掃描整理">
+          <option value="scan">拍照掃描／匯入照片（照片 → .pdf / .docx / .txt）</option>
+        </optgroup>
+      </select>
+    </div>
     <div class="work-head"><h2 id="toolTitle">PDF 轉 Word</h2><span class="fmt" id="toolFmt">.pdf → .docx</span></div>
     <p class="work-desc" id="toolDesc"></p>
     <div class="drop" id="drop">
@@ -276,17 +286,11 @@ restoreBtn.addEventListener("click",function(){
 </header>
 
 <main class="wrap">
-  <section class="block" id="tools">
-    <div class="sec-head"><h2>全部工具</h2><p>點一張卡，自動回到上方轉檔區</p></div>
-    <input class="search" id="search" type="search" placeholder="搜尋工具，例如：合併、CSV、掃描" aria-label="搜尋工具">
-    <div id="groups"></div>
-    <p class="empty" id="noResult">找不到符合的工具，換個關鍵字試試。</p>
-  </section>
 
   <section class="block" aria-label="使用方式">
     <div class="sec-head"><h2>三步驟完成</h2></div>
     <div class="steps">
-      <div class="step"><span class="n">1</span><b>選工具</b><p>從上方分類點你要的轉換，轉檔區會自動換好格式。</p></div>
+      <div class="step"><span class="n">1</span><b>選工具</b><p>從下拉清單選你要的轉換，轉檔區會自動換好格式。</p></div>
       <div class="step"><span class="n">2</span><b>放檔案</b><p>拖放或選檔都可以，檔案只留在你的瀏覽器記憶體裡。</p></div>
       <div class="step"><span class="n">3</span><b>下載結果</b><p>轉好立刻出現下載連結，存到手機或電腦就能用。</p></div>
     </div>
@@ -307,7 +311,6 @@ restoreBtn.addEventListener("click",function(){
 <footer>
   <div class="wrap">
     <span>隨身文件轉換箱 · 純前端本機運算，支援 iOS Safari / Android Chrome / 電腦瀏覽器</span>
-    <a href="https://clockoutboss-crypto.github.io/worktwohend/" target="_blank" rel="noopener">開啟現行版工具箱 ↗</a>
   </div>
 </footer>
 
@@ -364,38 +367,8 @@ const GROUPS=[
 const TOOLS={}; GROUPS.forEach(g=>g.tools.forEach(t=>TOOLS[t.id]=t));
 let current=TOOLS["pdf-word"], files=[], busy=false;
 
-/* render tool cards */
-const groupsEl=$("groups");
-GROUPS.forEach(g=>{
-  const sec=document.createElement("div"); sec.className="group"; sec.id=g.id;
-  sec.innerHTML='<h3>'+g.name+'</h3><p class="gdesc">'+g.desc+'</p>';
-  const grid=document.createElement("div"); grid.className="grid";
-  g.tools.forEach(t=>{
-    const b=document.createElement("button"); b.type="button"; b.className="tool";
-    b.dataset.tool=t.id; b.dataset.search=(t.name+" "+t.card+" "+t.fmt+" "+g.name).toLowerCase();
-    b.setAttribute("aria-pressed", t.id===current.id?"true":"false");
-    b.innerHTML='<span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[t.icon]+'</svg></span><b>'+t.name+'</b><small>'+t.card+'</small><span class="tag">本機處理</span>';
-    b.addEventListener("click",()=>selectTool(t.id,true));
-    grid.appendChild(b);
-  });
-  sec.appendChild(grid); groupsEl.appendChild(sec);
-});
-$("search").addEventListener("input",e=>{
-  const q=e.target.value.trim().toLowerCase(); let any=false;
-  document.querySelectorAll(".group").forEach(g=>{
-    let vis=0;
-    g.querySelectorAll(".tool").forEach(c=>{const show=!q||c.dataset.search.includes(q);c.style.display=show?"":"none";if(show)vis++;});
-    g.style.display=vis?"":"none"; if(vis)any=true;
-  });
-  $("noResult").style.display=any?"none":"block";
-});
-
-/* nav active state */
-const navLinks=document.querySelectorAll("[data-nav]");
-const io=new IntersectionObserver(es=>{
-  es.forEach(en=>{ if(en.isIntersecting) navLinks.forEach(a=>a.setAttribute("aria-current",a.dataset.nav===en.target.id?"true":"false")); });
-},{rootMargin:"-30% 0px -55% 0px"});
-["work","g-doc","g-pdf","g-sheet","g-scan","faq"].forEach(id=>{const el=$(id); if(el)io.observe(el);});
+/* tool picker: dropdown replaces the card wall */
+$("toolSelect").addEventListener("change",e=>selectTool(e.target.value,false));
 
 /* workspace */
 function setStatus(kind,msg){const s=$("status");s.className="status show "+kind;s.textContent=msg;}
@@ -439,7 +412,7 @@ function selectTool(id,scroll){
   $("dropHint").textContent=current.multiple?"可一次選多個檔案，或點下面按鈕選檔":"或點下面按鈕選檔";
   const inp=$("fileInput"); inp.accept=current.accept; inp.multiple=!!current.multiple;
   if(current.capture) inp.setAttribute("capture","environment"); else inp.removeAttribute("capture");
-  document.querySelectorAll(".tool").forEach(c=>c.setAttribute("aria-pressed",c.dataset.tool===id?"true":"false"));
+  $("toolSelect").value=id;
   renderOpts(); renderFiles();
   if(scroll) $("work").scrollIntoView({behavior:"smooth",block:"start"});
 }
