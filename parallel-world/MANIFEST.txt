@@ -1,0 +1,39 @@
+./MANIFEST.txt
+./README.md
+./bunfig.toml
+./client/build.mjs
+./client/index.html
+./client/src/App.tsx
+./client/src/api.ts
+./client/src/assets/aerial.jpg
+./client/src/assets/dongdamen.json
+./client/src/castle.tsx
+./client/src/games.tsx
+./client/src/globals.d.ts
+./client/src/island.ts
+./client/src/journey.tsx
+./client/src/main.tsx
+./client/src/music.ts
+./client/src/npc.tsx
+./client/src/theme.css
+./client/src/trip.tsx
+./client/src/weather.ts
+./client/tsconfig.json
+./drizzle/0001_initial.sql
+./drizzle/0002_game_state.sql
+./drizzle/0003_dispatch_tasks_in_castle.sql
+./drizzle/meta/_journal.json
+./icon.webp
+./package.json
+./server/src/actions.ts
+./server/src/schema.ts
+./server/tsconfig.json
+./space.json
+./tsconfig.base.json
+
+檔案數: 32
+總大小: 1.4M (1335812 bytes)
+更新: 2026-12-25 第三次修復證據版（商品已上架狀態/客服快捷直接送出/匯入真檔案串流+貼上進度/主題保存標籤/推播三態常駐/錄音拒絕備援/機關操作中不自動關/搜尋開對應機關）
+掃描: secret-pattern 0 命中、email 0 命中、身分證/手機格式 0 命中、本機絕對路徑 0 命中（package.json file: 相依已改 ./local-deps/REPLACE-ME.tgz 佔位）
+排除: app.db、保存的使用者資料、node_modules、建置產物 dist、稽核截圖、DATA-PLAN.md（行程細節）
+商標: 温小玉♪(´ε｀ )偷懶一下_yhn

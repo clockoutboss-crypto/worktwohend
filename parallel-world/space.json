@@ -1,0 +1,8 @@
+{
+  "description": "花蓮東大門真實微縮島平行時空，湯屋七門與居民生活",
+  "entry": "client/dist/index.html",
+  "name": "師父的平行時空",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "shi-fu-de-ping-xing-shi-kong"
+}
