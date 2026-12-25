@@ -3053,8 +3053,9 @@ function ThemeSwitch({ theme, onTheme }: { theme: ThemeChoice; onTheme: (t: Them
   );
 }
 
-// 登錄頁（學 FB/IG 置中卡片版式：logo、帳號、密碼、登入、忘記密碼、建立新帳號；
-// 不抄商標內容，換師父商標）。本機入口：不連帳號系統、不收密碼、不上傳，明標於卡片下方；
+// 登錄頁（學 FB/IG 乾淨正式版式：淺色背景、置中白色卡片、細邊框柔和陰影；
+// 無掃描紋、無粗像素框、無復古遊戲機線條。不抄商標內容，換師父商標）。
+// 本機入口：不連帳號系統、不收真密碼、不上傳，明標於卡片下方；
 // 密碼欄只作版式，輸入不保存不傳送，登入即清空。暱稱只存這台裝置方便下次預填。
 function LoginGate(props: {
   theme: ThemeChoice; effectiveTheme: "light" | "dark"; onTheme: (t: ThemeChoice) => void;
@@ -3065,6 +3066,7 @@ function LoginGate(props: {
     try { return localStorage.getItem("parallel-nickname") ?? ""; } catch { return ""; }
   });
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
   const doShake = () => { setShake(true); window.setTimeout(() => setShake(false), 480); };
@@ -3080,111 +3082,145 @@ function LoginGate(props: {
     setError("");
     enter(account);
   };
-  const inputCls = "w-full rounded-[12px] border-[3px] border-black bg-[#f5f6fa] px-4 py-2.5 text-[15px] font-bold text-slate-900 shadow-[0_3px_0_#14101f] outline-none placeholder:font-bold placeholder:text-slate-400 focus:bg-white";
+  const inputCls = `w-full rounded-md border px-4 py-3.5 text-[16px] outline-none transition placeholder:text-[#8a8d91] focus:border-[#0866ff] focus:ring-2 focus:ring-[#0866ff]/25 ${
+    light
+      ? "border-[#dddfe2] bg-white text-[#1c1e21] caret-[#0866ff]"
+      : "border-[#3e4042] bg-[#3a3b3c] text-[#e4e6eb] caret-[#2d88ff]"}`;
+  const cardCls = light
+    ? "border-[#dddfe2] bg-white shadow-[0_2px_4px_rgba(0,0,0,0.1),0_8px_16px_rgba(0,0,0,0.1)]"
+    : "border-[#3e4042] bg-[#242526] shadow-[0_2px_4px_rgba(0,0,0,0.35),0_8px_16px_rgba(0,0,0,0.35)]";
+  const mutedCls = light ? "text-[#606770]" : "text-[#b0b3b8]";
+  const headingCls = light ? "text-[#1c1e21]" : "text-[#e4e6eb]";
+  const themeOpts: { id: ThemeChoice; label: string }[] = [
+    { id: "system", label: "系統" }, { id: "light", label: "淺色" }, { id: "dark", label: "深色" },
+  ];
+  const curThemeLabel = themeOpts.find((o) => o.id === props.theme)?.label ?? "系統";
   return (
-    <div className={`${light ? "retro-grid-bg-light bg-[#e9ebf4]" : "retro-grid-bg bg-[#191b2e]"} absolute inset-0 z-[45] overflow-y-auto p-2 sm:p-3`}
+    <div className={`absolute inset-0 z-[45] overflow-y-auto ${light ? "bg-[#f0f2f5]" : "bg-[#18191a]"}`}
       role="dialog" aria-label="登錄頁">
-      <div className="relative flex min-h-full flex-col items-center justify-center rounded-[22px] border-[5px] border-black px-4 pb-safe pt-safe shadow-[inset_0_0_0_3px_rgba(255,255,255,0.18),0_10px_0_rgba(0,0,0,0.55)]"
-        style={{ background: light
-          ? "linear-gradient(165deg,#dbeafe 0%,#ccfbf1 42%,#fae8ff 78%,#ffedd5 100%)"
-          : "linear-gradient(165deg,#0b3b5e 0%,#0e6e6b 42%,#7a2e6d 78%,#b34724 100%)" }}>
-        <div className="anim-pop w-full max-w-[400px] py-2">
-          <div className="flex flex-col items-center text-center">
-            <span aria-hidden className="retro-chip flex h-12 w-12 items-center justify-center rounded-full bg-[#ffd166] text-[24px]">🥁</span>
-            <h1 className={`retro-title mt-2 text-[22px] font-extrabold leading-tight ${light ? "text-[#232946]" : "text-white"}`}>
+      <main className="mx-auto flex min-h-full w-full max-w-[1024px] flex-col items-center justify-center px-4 pb-safe pt-safe">
+        <div className="grid w-full items-center gap-5 py-5 md:gap-12 md:py-10 md:grid-cols-[1fr_396px] md:gap-12">
+          <header className="text-center md:pl-6 md:text-left">
+            <span aria-hidden className="inline-flex h-12 w-12 md:h-14 md:w-14 items-center justify-center rounded-2xl bg-[#0866ff] text-[28px] shadow-sm">🥁</span>
+            <h1 className="mt-3 text-[30px] md:mt-4 md:text-[52px] font-bold leading-tight tracking-tight text-[#0866ff] md:leading-none">
               師父的平行時空
             </h1>
-            <p className={`mt-1 text-[13px] font-extrabold ${light ? "text-[#3d405b]" : "text-amber-100"}`}>{TRADEMARK}</p>
-            <p className="retro-blink font-pixel mt-1.5 text-[11px] font-bold text-[#e63946]">PRESS START</p>
-          </div>
+            <p className={`mt-2 text-[14px] font-medium md:mt-3 md:text-[18px] ${headingCls}`}>{TRADEMARK}</p>
+            <p className={`mx-auto mt-1.5 max-w-[420px] text-[13px] md:mt-2 md:text-[16px] leading-relaxed md:mx-0 ${mutedCls}`}>
+              登入後回到你的平行時空，繼續今天的旅程。
+            </p>
+          </header>
 
-          <div className={`retro-card mt-4 rounded-[20px] bg-white p-4 ${shake ? "retro-shake" : ""}`}>
+          <section aria-label="登入表單" className={`w-full rounded-lg border px-5 pb-5 pt-4 md:pb-6 md:pt-5 sm:px-6 ${cardCls} ${shake ? "retro-shake" : ""}`}>
             {mode === "login" && (
               <>
-                <label className="block text-[13px] font-extrabold text-slate-700" htmlFor="login-account">帳號</label>
+                <label className="sr-only" htmlFor="login-account">帳號</label>
                 <input id="login-account" aria-label="帳號" type="text" autoComplete="off"
                   value={account} onChange={(e) => setAccount(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") submitLogin(); }}
-                  placeholder="暱稱即可，不用真帳號" className={`${inputCls} mt-1.5`} />
-                <label className="mt-3.5 block text-[13px] font-extrabold text-slate-700" htmlFor="login-password">密碼</label>
-                <input id="login-password" aria-label="密碼（本機不收，可留空）" type="password" autoComplete="off"
-                  value={password} onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") submitLogin(); }}
-                  placeholder="可留空，本機不收密碼" className={`${inputCls} mt-1.5`} />
-                {error && <p role="alert" className="mt-3 rounded-[12px] border-[3px] border-black bg-red-100 px-3.5 py-2.5 text-[13px] font-bold text-red-800">{error}</p>}
+                  placeholder="帳號（暱稱即可，不用真帳號）" className={inputCls} />
+                <label className="sr-only" htmlFor="login-password">密碼</label>
+                <div className="relative mt-3">
+                  <input id="login-password" aria-label="密碼（本機不收，可留空）"
+                    type={showPassword ? "text" : "password"} autoComplete="off"
+                    value={password} onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") submitLogin(); }}
+                    placeholder="密碼（可留空，本機不收）" className={`${inputCls} pr-16`} />
+                  <button type="button" aria-label={showPassword ? "隱藏密碼" : "顯示密碼"}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-[13px] font-semibold ${mutedCls} hover:text-[#0866ff]`}>
+                    {showPassword ? "隱藏" : "顯示"}
+                  </button>
+                </div>
+                {error && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-red-700">{error}</p>}
                 <button type="button" aria-label="登入平行時空" onClick={submitLogin}
-                  className="retro-btn mt-3.5 w-full rounded-[14px] bg-[#4361ee] py-3 text-[17px] font-extrabold text-white">
+                  className="mt-4 w-full rounded-md bg-[#0866ff] py-3 text-[18px] font-bold text-white transition hover:bg-[#0757d6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0866ff]/50">
                   登入
                 </button>
-                <div className="mt-2.5 text-center">
+                <div className="mt-4 text-center">
                   <button type="button" aria-label="忘記密碼" onClick={() => { setMode("forgot"); setError(""); }}
-                    className="text-[13.5px] font-extrabold text-[#4361ee] underline decoration-2 underline-offset-4">
+                    className="text-[14px] font-medium text-[#0866ff] hover:underline">
                     忘記密碼？
                   </button>
                 </div>
-                <div className="my-3 flex items-center gap-3" aria-hidden>
-                  <span className="h-[3px] flex-1 rounded bg-black/15" />
-                  <span className="text-[11px] font-extrabold text-slate-400">或</span>
-                  <span className="h-[3px] flex-1 rounded bg-black/15" />
+                <div className="my-5 flex items-center gap-3" aria-hidden>
+                  <span className={`h-px flex-1 ${light ? "bg-[#dadde1]" : "bg-[#3e4042]"}`} />
+                  <span className={`text-[12px] ${mutedCls}`}>或</span>
+                  <span className={`h-px flex-1 ${light ? "bg-[#dadde1]" : "bg-[#3e4042]"}`} />
                 </div>
                 <button type="button" aria-label="建立新帳號" onClick={() => { setMode("create"); setError(""); }}
-                  className="retro-btn w-full rounded-[14px] bg-[#2f9e44] py-2.5 text-[15px] font-extrabold text-white">
+                  className="mx-auto block rounded-md bg-[#42b72a] px-6 py-3 text-[16px] font-bold text-white transition hover:bg-[#36a420] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#42b72a]/50">
                   建立新帳號
                 </button>
               </>
             )}
             {mode === "forgot" && (
               <>
-                <h2 className="text-[18px] font-extrabold text-slate-900">忘記密碼？</h2>
-                <p className="mt-2 text-[14px] font-bold leading-relaxed text-slate-600">
+                <h2 className={`text-[20px] font-bold ${headingCls}`}>忘記密碼？</h2>
+                <p className={`mt-2 text-[14.5px] leading-relaxed ${mutedCls}`}>
                   這裡是本機入口，不儲存任何密碼，所以沒有密碼可以重設，也不用擔心外洩。直接登入就能進平行時空。
                 </p>
                 <button type="button" aria-label="直接進入平行時空" onClick={() => enter(account)}
-                  className="retro-btn mt-4 w-full rounded-[14px] bg-[#4361ee] py-3.5 text-[16px] font-extrabold text-white">
+                  className="mt-5 w-full rounded-md bg-[#0866ff] py-3 text-[16px] font-bold text-white transition hover:bg-[#0757d6]">
                   直接進入平行時空
                 </button>
                 <button type="button" aria-label="回登入" onClick={() => setMode("login")}
-                  className="retro-btn mt-2.5 w-full rounded-[14px] bg-white py-3 text-[15px] font-extrabold text-slate-900">
+                  className={`mt-3 w-full rounded-md border py-3 text-[15px] font-semibold transition ${
+                    light ? "border-[#ccd0d5] bg-white text-[#1c1e21] hover:bg-[#f5f6f7]" : "border-[#3e4042] bg-transparent text-[#e4e6eb] hover:bg-[#3a3b3c]"}`}>
                   回登入
                 </button>
               </>
             )}
             {mode === "create" && (
               <>
-                <h2 className="text-[18px] font-extrabold text-slate-900">建立新帳號</h2>
-                <p className="mt-1.5 text-[13px] font-bold leading-relaxed text-slate-500">
+                <h2 className={`text-[20px] font-bold ${headingCls}`}>建立新帳號</h2>
+                <p className={`mt-1.5 text-[13.5px] leading-relaxed ${mutedCls}`}>
                   取一個暱稱就好，只存在這台裝置，不上傳、不用密碼。
                 </p>
-                <label className="mt-3.5 block text-[13px] font-extrabold text-slate-700" htmlFor="create-nickname">暱稱</label>
+                <label className="sr-only" htmlFor="create-nickname">暱稱</label>
                 <input id="create-nickname" aria-label="新帳號暱稱" type="text" autoComplete="off"
                   value={account} onChange={(e) => setAccount(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") submitLogin(); }}
-                  placeholder="例：打工仔" className={`${inputCls} mt-1.5`} />
-                {error && <p role="alert" className="mt-3 rounded-[12px] border-[3px] border-black bg-red-100 px-3.5 py-2.5 text-[13px] font-bold text-red-800">{error}</p>}
+                  placeholder="暱稱，例：打工仔" className={`${inputCls} mt-4`} />
+                {error && <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-red-700">{error}</p>}
                 <button type="button" aria-label="建立帳號並進入平行時空" onClick={submitLogin}
-                  className="retro-btn mt-4 w-full rounded-[14px] bg-[#2f9e44] py-3.5 text-[16px] font-extrabold text-white">
+                  className="mt-4 w-full rounded-md bg-[#42b72a] py-3 text-[16px] font-bold text-white transition hover:bg-[#36a420]">
                   建立並進入
                 </button>
                 <button type="button" aria-label="回登入" onClick={() => { setMode("login"); setError(""); }}
-                  className="retro-btn mt-2.5 w-full rounded-[14px] bg-white py-3 text-[15px] font-extrabold text-slate-900">
+                  className={`mt-3 w-full rounded-md border py-3 text-[15px] font-semibold transition ${
+                    light ? "border-[#ccd0d5] bg-white text-[#1c1e21] hover:bg-[#f5f6f7]" : "border-[#3e4042] bg-transparent text-[#e4e6eb] hover:bg-[#3a3b3c]"}`}>
                   已有帳號？回登入
                 </button>
               </>
             )}
-          </div>
-
-          <p className={`mt-3 text-center text-[11.5px] font-bold leading-relaxed ${light ? "text-[#3d405b]" : "text-white/80"}`}>
-            本機入口：不連帳號系統、不收密碼、不上傳；進度存在平行時空存檔。
-          </p>
-          <div className="mt-2.5 flex justify-center">
-            <ThemeSwitch theme={props.theme} onTheme={props.onTheme} />
-          </div>
-          <p className={`mt-2 text-center text-[11px] font-bold ${light ? "text-[#3d405b]" : "text-white/70"}`}>{TRADEMARK}</p>
+          </section>
         </div>
-      </div>
-      <div aria-hidden className="retro-scanlines pointer-events-none absolute inset-2 z-10 rounded-[22px] sm:inset-3" />
+
+        <footer className="flex w-full flex-col items-center gap-2 pb-6 md:gap-3 md:pb-8 text-center">
+          <p className={`max-w-[520px] text-[12.5px] leading-relaxed ${mutedCls}`}>
+            本機入口：不連帳號系統、不收真密碼、不上傳；暱稱只存在這台裝置，進度存在平行時空存檔。
+          </p>
+          <div className={`flex items-center rounded-full border p-1 ${light ? "border-[#ccd0d5] bg-white" : "border-[#3e4042] bg-[#242526]"}`}
+            role="group" aria-label="主題切換：系統、淺色、深色">
+            {themeOpts.map((o) => (
+              <button key={o.id} type="button" aria-label={`主題：${o.label}`} aria-pressed={props.theme === o.id}
+                onClick={() => props.onTheme(o.id)}
+                className={`rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold transition ${
+                  props.theme === o.id
+                    ? "bg-[#0866ff] text-white"
+                    : light ? "text-[#606770] hover:bg-[#f0f2f5]" : "text-[#b0b3b8] hover:bg-[#3a3b3c]"}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <p role="status" className={`text-[11.5px] ${mutedCls}`}>目前主題：{curThemeLabel}（已保存，重開記住）</p>
+          <p className={`text-[11.5px] ${mutedCls}`}>{TRADEMARK}</p>
+        </footer>
+      </main>
     </div>
   );
+
 }
 
 
